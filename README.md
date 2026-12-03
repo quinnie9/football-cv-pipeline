@@ -53,7 +53,7 @@ pip install -r requirements.txt
 python scripts/smoke_test_imports.py
 ```
 
-Pesos esperados en `models/best_yolov11n.pt` (local). Dataset Roboflow: ver [`docs/DATASET.md`](docs/DATASET.md). Fuentes de video y licencias: [`docs/DATA_SOURCES.md`](docs/DATA_SOURCES.md).
+Pesos: descargá `best_yolov11n.pt` del Release [`models-v1`](https://github.com/quinnie9/football-cv-pipeline/releases/tag/models-v1) a `models/` (ver [`models/README.md`](models/README.md)). Dataset Roboflow: [`docs/DATASET.md`](docs/DATASET.md). Videos/licencias: [`docs/DATA_SOURCES.md`](docs/DATA_SOURCES.md).
 
 ---
 
@@ -92,4 +92,4 @@ python scripts/run_showcase.py \
 
 ## Qué no va en git
 
-Videos, pesos (`.pt`), stubs (`.pkl`), dataset Roboflow, SoccerNet (NDA) y clones HF locales. Solo se versionan código, configs ligeros, lineups JSON y docs. Los MP4 de evidencia pública están en el Release.
+Videos, pesos (`.pt`), stubs (`.pkl`), dataset Roboflow, SoccerNet (NDA) y clones HF locales. Solo se versionan código, configs ligeros, lineups JSON y docs. Artefactos grandes en Releases: demos [`demo-v2`](https://github.com/quinnie9/football-cv-pipeline/releases/tag/demo-v2), pesos [`models-v1`](https://github.com/quinnie9/football-cv-pipeline/releases/tag/models-v1).
