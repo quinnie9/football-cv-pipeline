@@ -1,0 +1,280 @@
+%% Guía de laboratorio --- desarrollo técnico, herramientas y datasets.
+%% Complementa el informe IEEE (carpeta informe_ieee). Compilar con pdfLaTeX; no usa .bib ni Biber.
+%% Las referencias del final están escritas a mano en APA 7 (el texto no cita con \cite).
+\documentclass[11pt,a4paper]{article}
+
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[spanish]{babel}
+\usepackage[margin=2.2cm]{geometry}
+\usepackage{amsmath,amssymb}
+\usepackage{booktabs}
+\usepackage{hyperref}
+\usepackage{url}
+\usepackage{enumitem}
+\usepackage{listings}
+\usepackage{xcolor}
+\usepackage{titlesec}
+\usepackage{fancyhdr}
+
+\hypersetup{colorlinks=true,linkcolor=black,citecolor=black,urlcolor=blue!40!black}
+
+\lstset{
+  basicstyle=\ttfamily\footnotesize,
+  breaklines=true,
+  frame=single,
+  backgroundcolor=\color{gray!8},
+  xleftmargin=0.4em,
+  xrightmargin=0.4em,
+  columns=fullflexible,
+  keepspaces=true,
+  % listings no procesa UTF-8 de varios bytes con pdfLaTeX: se traducen las tildes.
+  literate={á}{{\'a}}1 {é}{{\'e}}1 {í}{{\'i}}1 {ó}{{\'o}}1 {ú}{{\'u}}1 {ñ}{{\~n}}1
+           {Á}{{\'A}}1 {É}{{\'E}}1 {Í}{{\'I}}1 {Ó}{{\'O}}1 {Ú}{{\'U}}1 {Ñ}{{\~N}}1
+}
+
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[L]{\small Guía de laboratorio --- football-cv-pipeline}
+\fancyhead[R]{\small\thepage}
+\renewcommand{\headrulewidth}{0.4pt}
+
+\title{\textbf{Guía de laboratorio}\\[0.35em]
+\large Desarrollo técnico del pipeline de visión por computador\\
+\large Herramientas, conjuntos de datos, módulos y reproducibilidad}
+\author{Proyecto \texttt{football-cv-pipeline}\\
+\url{https://github.com/quinnie9/football-cv-pipeline}}
+\date{}
+
+\begin{document}
+\maketitle
+\vspace{-1.2em}
+
+\begin{quote}
+\small
+Documento operativo (cuaderno de laboratorio). El análisis académico de metodología,
+resultados y aplicaciones está en el informe IEEE que la acompaña (\texttt{main.tex}).\\
+Videos de demostración: \url{https://github.com/quinnie9/football-cv-pipeline/releases/tag/demo-v2}.
+\end{quote}
+
+\tableofcontents
+\vspace{1em}
+
+%====================================================================
+\section{Objetivo y alcance}
+\label{sec:obj}
+%====================================================================
+
+Construir de punta a punta un pipeline \emph{offline} de visión por computador para video de fútbol, de forma modular y reproducible: cada bloque (detección, seguimiento, equipos, geometría, cinemática) debe poder ejecutarse, inspeccionarse y documentarse por separado antes de encadenarlo.
+
+\paragraph{Dentro del alcance.}
+Ajuste de un detector de dominio (el único componente de aprendizaje profundo), seguimiento multiobjeto, asignación de equipos por color, compensación de cámara, homografía fija y estimación de velocidad y distancia; registro de fuentes, licencias y comandos de reproducción.
+
+\paragraph{Fuera del alcance.}
+Telemetría tipo GPS de estadio, posesión reportable (bloqueada por el recall del balón), OCR automático de dorsales y redistribución en el repositorio de videos con acuerdo de confidencialidad o de YouTube.
+
+%====================================================================
+\section{Entorno y herramientas}
+\label{sec:stack}
+%====================================================================
+
+\subsection{Software}
+
+\begin{table}[ht]
+\centering
+\caption{Capas tecnológicas del laboratorio}
+\label{tab:stack}
+\begin{tabular}{@{}llp{6.5cm}@{}}
+\toprule
+\textbf{Capa} & \textbf{Herramienta} & \textbf{Rol} \\
+\midrule
+Lenguaje & Python 3.10--3.12 & Orquestación del pipeline \\
+Detección & Ultralytics YOLO11n & Ajuste fino e inferencia \\
+Seguimiento & ByteTrack (vía Ultralytics) & Identificadores temporales \\
+Equipos & scikit-learn K-Means & Dos grupos por color del torso \\
+Visión & OpenCV & Video, flujo óptico, homografía, dibujo sobre el video \\
+Aprendizaje profundo & PyTorch & Entrenamiento e inferencia \\
+Datos & NumPy, SciPy, pandas & Geometría y métricas \\
+Configuración & PyYAML, tqdm & Experimentos y progreso \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Dependencias en \texttt{requirements.txt} (referencia: Ultralytics~$\geq$8.3, OpenCV~$\geq$4.8, scikit-learn~$\geq$1.3). Utilidades externas: \texttt{ffmpeg}/\texttt{ffprobe}, \texttt{yt-dlp}, \texttt{huggingface\_hub}.
+
+\subsection{Hardware y aceleración}
+
+Desarrollo y entrenamiento en un Mac con GPU Apple (\texttt{mps}); el ajuste del detector tardó 17,9\,min. El mismo código admite \texttt{cpu} o \texttt{cuda} con \texttt{--device}. Las pistas y el movimiento de cámara guardados en archivos intermedios (\emph{stubs}) permiten volver a dibujar el video sin repetir la detección.
+
+\subsection{Control de versiones y entrega}
+
+Código y documentación en GitHub. Los videos y los pesos grandes no se versionan (\texttt{.gitignore}). Los videos de demostración se publican en la versión (\emph{release}) \texttt{demo-v2} de GitHub, no con Git LFS en el repositorio.
+
+%====================================================================
+\section{Conjuntos de datos y fuentes de video}
+\label{sec:datos}
+%====================================================================
+
+\subsection{Conjunto de datos de detección (entrenamiento)}
+
+\begin{itemize}[leftmargin=*,itemsep=2pt]
+  \item \textbf{Fuente:} Roboflow Universe \emph{football-players-detection} v1.
+  \item \textbf{Licencia:} CC BY 4.0.
+  \item \textbf{Clases:} \texttt{ball}, \texttt{goalkeeper}, \texttt{player}, \texttt{referee}.
+  \item \textbf{Tamaño v1:} 663 imágenes (612 de entrenamiento, 38 de validación y 13 de prueba), en formato YOLO. Las 612 de entrenamiento son 204 fotogramas distintos, cada uno en tres versiones aumentadas. Partición oficial por imagen: los clips de validación y prueba también tienen fotogramas en entrenamiento. La evaluación por partido (paso~5 del protocolo) mostró que esa fuga infla sobre todo las cifras de árbitros y porteros.
+  \item \textbf{Uso:} ajuste fino de YOLO11n; decisión de continuar o no (\emph{go/no-go}) con las métricas de validación.
+\end{itemize}
+
+Se descarga localmente con una clave de la API de Roboflow; el conjunto de datos no se sube al repositorio. Auditoría en \texttt{docs/experiments/}.
+
+\subsection{Videos de desarrollo y demostración}
+
+\begin{table}[ht]
+\centering
+\caption{Fuentes de video usadas en laboratorio}
+\label{tab:videos}
+\begin{tabular}{@{}p{3.8cm}p{3.2cm}p{5.5cm}@{}}
+\toprule
+\textbf{Clip} & \textbf{Licencia / uso} & \textbf{Rol en el lab} \\
+\midrule
+DFL \texttt{08fd33\_4} ($\sim$30\,s continuo) & Competición; citar la fuente & \textbf{Principal:} seguimiento, $H$, velocidad y demostración \\
+Montaje DFL \texttt{play} & CC0 (Kaggle/HF) & Puesta a punto; los cortes reinician el seguimiento \\
+Final del Mundial 2022, ARG--FRA (YouTube, corte local) & Uso académico local; no redistribuir & Generalización a otra transmisión y alineaciones \\
+SoccerNet 720p (HF, con acuerdo de confidencialidad) & Solo investigación & Extensión cualitativa; no se publica \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Alineaciones del Mundial 2022: conjunto de datos \texttt{fwc\_games} (Hugging Face). Detalle de rutas y preparación: \texttt{docs/DATA\_SOURCES.md}.
+
+\subsection{Política de datos en el repositorio}
+
+\begin{itemize}[leftmargin=*]
+  \item \textbf{Solo en local:} videos, pesos y archivos intermedios pesados.
+  \item \textbf{En git:} código, configuraciones ligeras, bitácoras de experimentos y scripts.
+  \item \textbf{En la versión publicada (\emph{release}):} los MP4 de demostración del proyecto.
+\end{itemize}
+
+%====================================================================
+\section{Organización del repositorio}
+\label{sec:repo}
+%====================================================================
+
+\begin{lstlisting}
+trackers/                     # YOLO + ByteTrack
+team_assigner/                # K-Means por color
+player_ball_assigner/         # posesión (heurística; opcional)
+camera_movement_estimator/    # flujo optico
+view_transformer/             # homografía imagen -> metros
+speed_and_distance_estimator/ # km/h y m por identificador
+utils/                        # bbox, video I/O
+scripts/                      # train, run_*, showcase
+configs/                      # H, mapas ID->jugador
+docs/experiments/             # bitácoras por etapa
+models/                       # best_yolov11n.pt (local)
+stubs/                        # pistas y camara guardadas
+input_videos/, output_videos/ # gitignored
+\end{lstlisting}
+
+Punto de entrada único: \texttt{scripts/run\_showcase.py}. Scripts por etapa (\texttt{run\_tracking.py}, \texttt{run\_teams.py}, \texttt{run\_geometry\_speed.py}, \ldots) para aislar fallos.
+
+%====================================================================
+\section{Protocolo experimental por etapas}
+\label{sec:protocolo}
+%====================================================================
+
+Cada etapa deja (i)~código ejecutable, (ii)~una nota en \texttt{docs/experiments/} y (iii)~un video o una métrica que se pueda revisar.
+
+\begin{enumerate}[leftmargin=*,itemsep=4pt]
+  \item \textbf{Entorno.} Crear un entorno virtual, instalar \texttt{requirements.txt} y comprobar que los módulos se importan.
+  \item \textbf{Datos de detección.} Descargar el conjunto de Roboflow, verificar \texttt{data.yaml} y revisar muestras de entrenamiento y validación.
+  \item \textbf{Línea base frente a ajuste fino.} YOLO11n de COCO sin ajustar frente a YOLO11n (2,6\,M de parámetros) ajustado 50 épocas (paciencia 20), 640\,px, lote 16, AdamW, semilla 42 en modo determinista. Se conserva el checkpoint de la época 45, el de mejor mAP50-95 en validación: \texttt{models/best\_yolov11n.pt}.
+  \item \textbf{Decisión sobre el detector.} Precisión, recall y mAP50 \textbf{por clase}. mAP50 de 0,758 en validación y 0,766 en prueba; las personas salen bien (AP50 de 0,67 con COCO a 0,97 ajustado), pero el balón tiene recall de 0,20 en validación, así que la posesión queda fuera del informe final.
+  \item \textbf{Evaluación sin fuga.} Reentrenar YOLO11n con la misma configuración apartando 4 de los 15 partidos (semilla 42) y comparar con el modelo del grupo en una prueba limpia de 15 imágenes de esos partidos: \texttt{4\_resultados/evaluacion\_local/scripts/06\_particion\_por\_partido.py} (subcomandos \texttt{preparar}, \texttt{entrenar} y \texttt{evaluar}; unas 2\,h en CPU) y \texttt{06b\_figura\_particion.py} para la figura. Resultado (AP50 en la prueba limpia): árbitro de 0,92 a 0,64 y portero de 0,95 a 0,71; persona 0,96 frente a 0,75 de COCO; balón 0,27.
+  \item \textbf{Seguimiento.} ByteTrack sobre el detector ajustado; las pistas se guardan para no repetir la detección en cada ensayo.
+  \item \textbf{Equipos.} Color del torso y K-Means ($k{=}2$); cada identificador conserva su primera asignación.
+  \item \textbf{Posesión (exploratoria).} Proximidad entre el balón y los pies (menos de 70\,px), solo en fotogramas con balón detectado. Conclusión: no reportarla como resultado.
+  \item \textbf{Cámara, $H$ y velocidad.} Lucas--Kanade para el movimiento de la cámara; homografía fija del clip DFL (la calibración del tutorial de A.~Tarek); velocidad en una ventana de 15 fotogramas y distancia acumulada por identificador, descartando velocidades mayores que 36\,km/h.
+  \item \textbf{Demostración y extensiones.} Reunir todas las capas de dibujo en el video DFL; probar el video del Mundial 2022 (equipos bien separados a simple vista; balón apagado; nombres solo con un mapa manual parcial).
+\end{enumerate}
+
+\subsection{Comando de referencia (video de demostración)}
+
+\begin{lstlisting}
+source .venv/bin/activate
+python scripts/run_showcase.py \
+  --video input_videos/sample.mp4 \
+  --stub stubs/track_stubs.pkl \
+  --camera-stub stubs/camera_movement_stub.pkl \
+  --homography "" --id-map "" \
+  --output output_videos/showcase_sample.mp4 \
+  --ball-mode off --device mps
+\end{lstlisting}
+
+%====================================================================
+\section{Calibración geométrica y parámetros operativos}
+\label{sec:geo}
+%====================================================================
+
+\begin{itemize}[leftmargin=*,itemsep=3pt]
+  \item \textbf{Homografía $H$:} matriz $3{\times}3$ que lleva la imagen al plano métrico de un parche del campo ($23{,}32\times68$\,m). Válida solo para el encuadre calibrado; \textbf{no} se reutiliza entre el clip DFL y los del Mundial 2022 o SoccerNet sin recalibrar.
+  \item \textbf{Flujo óptico:} traslación global de la cámara. Se resta solo el desplazamiento del fotograma actual, no el acumulado, así que en los giros de cámara las velocidades se inflan: a los 4,4\,s del video de demostración van de 11 a 29\,km/h (un jugador que camina marca 27), y a los 8\,s, con la cámara quieta, de 4 a 14\,km/h.
+  \item \textbf{Velocidad:} $\Delta s / \Delta t$ en el plano métrico (ventana de 15 fotogramas).
+  \item \textbf{Distancia:} suma de desplazamientos del mismo identificador desde el inicio del clip. Un intercambio de identificadores (en el video de demostración, a los 11,6\,s) mezcla las trayectorias y cambia el equipo mostrado.
+  \item \textbf{Balón:} \texttt{--ball-mode off} en los videos de demostración. La pasada dedicada (1\,280\,px, confianza 0,02) y la estabilización quedaron como exploratorias: el 42\,\% de los balones que dibuja están mal ubicados.
+\end{itemize}
+
+%====================================================================
+\section{Artefactos de laboratorio}
+\label{sec:artefactos}
+%====================================================================
+
+\begin{table}[ht]
+\centering
+\caption{Dónde mirar en el workspace}
+\label{tab:artefactos}
+\begin{tabular}{@{}lp{9cm}@{}}
+\toprule
+\textbf{Tipo} & \textbf{Ubicación} \\
+\midrule
+Pesos del detector & \texttt{models/best\_yolov11n.pt} \\
+Bitácoras de experimento & \texttt{docs/experiments/*.md} \\
+Licencias y preparación de videos & \texttt{docs/DATA\_SOURCES.md} \\
+Alineaciones del Mundial 2022 & \texttt{data/lineups/wc2022\_arg\_fra.json} \\
+Mapa ID$\rightarrow$jugador (parcial) & \texttt{configs/track\_to\_player\_wc2022.json} \\
+$H$ por clip & \texttt{configs/homography\_*.json} \\
+Videos de demostración & Versión publicada \texttt{demo-v2} \\
+Artículo (métodos/resultados) & \texttt{docs/overleaf/informe\_ieee/main.tex} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+%====================================================================
+\section{Criterios de aceptación}
+\label{sec:aceptacion}
+%====================================================================
+
+El laboratorio se considera cerrado para la demo principal cuando:
+
+\begin{enumerate}[leftmargin=*,itemsep=3pt]
+  \item El detector ajustado supera a la línea base de COCO en las clases comunes (AP50 de persona de 0,67 a 0,97; de balón, de 0 a 0,23, en validación) y las métricas de sus cuatro clases están documentadas.
+  \item El video de demostración DFL muestra seguimiento, equipos, km/h y metros con una $H$ conocida, \textbf{sin} posesión inventada.
+  \item Las fuentes y licencias están listadas; los videos con acuerdo de confidencialidad o de YouTube no están en la versión publicada.
+  \item Un tercero puede usar esta guía, \texttt{requirements.txt} y la versión publicada para entender qué se midió y qué se omitió a propósito.
+\end{enumerate}
+
+\section*{Referencias}
+% APA 7, orden alfabético y sangría francesa.
+\begin{list}{}{\setlength{\leftmargin}{1.27cm}\setlength{\itemindent}{-1.27cm}%
+  \setlength{\labelwidth}{0pt}\setlength{\labelsep}{0pt}\setlength{\itemsep}{4pt}\setlength{\parsep}{0pt}}
+  \item Jocher, G., \& Qiu, J. (2024). \emph{Ultralytics YOLO11} [Software]. GitHub.
+    \url{https://github.com/ultralytics/ultralytics}
+  \item Roboflow Universe. (s.f.). \emph{football-players-detection} (Versión 1) [Conjunto de datos].
+    \url{https://universe.roboflow.com/roboflow-jvuqo/football-players-detection-3zvbc}
+  \item SoccerNet. (s.f.). \emph{SoccerNet} [Sitio web]. \url{https://www.soccer-net.org}
+  \item Zhang, Y., Sun, P., Jiang, Y., Yu, D., Weng, F., Yuan, Z., Luo, P., Liu, W., \& Wang, X. (2022). ByteTrack: Multi-object tracking by associating every detection box. En
+    \emph{Proceedings of the European Conference on Computer Vision (ECCV)} (pp.~1--21).
+    \url{https://arxiv.org/abs/2110.06864}
+\end{list}
+
+\end{document}

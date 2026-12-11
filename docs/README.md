@@ -13,11 +13,13 @@
 
 | Documento | Formato | Contenido |
 |-----------|---------|-----------|
-| [overleaf/main.tex](overleaf/main.tex) | IEEE | Metodología, resultados, limitaciones, aplicaciones |
-| [overleaf/lab.tex](overleaf/lab.tex) | Artículo | Guía de laboratorio (herramientas, datos, protocolo) |
-| [overleaf/README.md](overleaf/README.md) | — | Cómo subir los ZIP a Overleaf |
-| [INFORME_GRUPO.md](INFORME_GRUPO.md) | Markdown | Informe interno de grupo |
-| [PRESENTACION_TECNICA.md](PRESENTACION_TECNICA.md) | Markdown | Guion ante el profesor |
+| [overleaf/informe_ieee/main.tex](overleaf/informe_ieee/main.tex) | IEEE | Informe: metodología, resultados (con la evaluación sin fuga), limitaciones |
+| [overleaf/guia_laboratorio/guia_laboratorio.tex](overleaf/guia_laboratorio/guia_laboratorio.tex) | Artículo | Guía de laboratorio (herramientas, datos, protocolo) |
+| [overleaf/estado_del_arte/estado_del_arte_documento.tex](overleaf/estado_del_arte/estado_del_arte_documento.tex) | Artículo | Estado del arte |
+| [overleaf/README.md](overleaf/README.md) | — | Cómo compilar en Overleaf (pdfLaTeX + Biber, APA 7) |
+| [../evaluation/EVALUACION_LOCAL.md](../evaluation/EVALUACION_LOCAL.md) | Markdown | Evaluación reproducible del detector |
+| [INFORME_GRUPO.md](INFORME_GRUPO.md) | Markdown | Informe interno de grupo (versión anterior) |
+| [PRESENTACION_TECNICA.md](PRESENTACION_TECNICA.md) | Markdown | Guion técnico (versión anterior) |
 
 ## Bitácoras de experimento
 

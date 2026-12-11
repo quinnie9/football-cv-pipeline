@@ -1,0 +1,517 @@
+{
+ "particion": {
+  "partidos_apartados": [
+   "54745b",
+   "4b770a",
+   "2e57b9",
+   "573e61"
+  ],
+  "orden_barajado_semilla_42": [
+   "54745b",
+   "4b770a",
+   "2e57b9",
+   "573e61",
+   "744b27",
+   "538438",
+   "a9f16c",
+   "40cd38",
+   "42ba34",
+   "08fd33",
+   "121364",
+   "798b45"
+  ],
+  "imagenes": {
+   "train": 456,
+   "val_seleccion": 36,
+   "prueba_limpia": 15,
+   "prueba_ampliada": 67
+  },
+  "fraccion_train_quitada": 0.255,
+  "cajas": {
+   "train": {
+    "referee": 1029,
+    "player": 9099,
+    "goalkeeper": 330,
+    "ball": 390
+   },
+   "val_seleccion": {
+    "player": 714,
+    "referee": 83,
+    "ball": 31,
+    "goalkeeper": 26
+   },
+   "prueba_limpia": {
+    "player": 299,
+    "goalkeeper": 12,
+    "referee": 35,
+    "ball": 15
+   },
+   "prueba_ampliada": {
+    "player": 1342,
+    "goalkeeper": 47,
+    "referee": 159,
+    "ball": 58
+   }
+  }
+ },
+ "prueba_limpia": {
+  "modelo_grupo_vio_esos_partidos": {
+   "todas": {
+    "P": 0.938,
+    "R": 0.754,
+    "mAP50": 0.787,
+    "mAP50-95": 0.499
+   },
+   "por_clase": {
+    "ball": {
+     "P": 0.993,
+     "R": 0.267,
+     "mAP50": 0.267,
+     "mAP50-95": 0.063
+    },
+    "goalkeeper": {
+     "P": 0.978,
+     "R": 0.917,
+     "mAP50": 0.993,
+     "mAP50-95": 0.697
+    },
+    "player": {
+     "P": 0.944,
+     "R": 0.96,
+     "mAP50": 0.967,
+     "mAP50-95": 0.7
+    },
+    "referee": {
+     "P": 0.836,
+     "R": 0.871,
+     "mAP50": 0.921,
+     "mAP50-95": 0.535
+    }
+   }
+  },
+  "reentrenado_sin_esos_partidos": {
+   "todas": {
+    "P": 0.908,
+    "R": 0.676,
+    "mAP50": 0.7,
+    "mAP50-95": 0.425
+   },
+   "por_clase": {
+    "ball": {
+     "P": 0.988,
+     "R": 0.267,
+     "mAP50": 0.267,
+     "mAP50-95": 0.061
+    },
+    "goalkeeper": {
+     "P": 0.927,
+     "R": 0.75,
+     "mAP50": 0.866,
+     "mAP50-95": 0.578
+    },
+    "player": {
+     "P": 0.908,
+     "R": 0.96,
+     "mAP50": 0.948,
+     "mAP50-95": 0.671
+    },
+    "referee": {
+     "P": 0.81,
+     "R": 0.729,
+     "mAP50": 0.719,
+     "mAP50-95": 0.39
+    }
+   }
+  }
+ },
+ "prueba_ampliada": {
+  "reentrenado_sin_esos_partidos": {
+   "todas": {
+    "P": 0.857,
+    "R": 0.697,
+    "mAP50": 0.713,
+    "mAP50-95": 0.435
+   },
+   "por_clase": {
+    "ball": {
+     "P": 0.85,
+     "R": 0.293,
+     "mAP50": 0.289,
+     "mAP50-95": 0.081
+    },
+    "goalkeeper": {
+     "P": 0.909,
+     "R": 0.849,
+     "mAP50": 0.874,
+     "mAP50-95": 0.561
+    },
+    "player": {
+     "P": 0.914,
+     "R": 0.972,
+     "mAP50": 0.967,
+     "mAP50-95": 0.695
+    },
+    "referee": {
+     "P": 0.755,
+     "R": 0.673,
+     "mAP50": 0.721,
+     "mAP50-95": 0.403
+    }
+   }
+  }
+ },
+ "entrenamiento": {
+  "epocas_corridas": 50,
+  "mejor_epoca": 49,
+  "mAP50_val_seleccion_mejor": 0.712
+ },
+ "bootstrap": {
+  "nota": "AP50 con IC 95 % por bootstrap de imágenes (B=2000); diferencias pareadas con los mismos remuestreos",
+  "prueba_limpia": {
+   "imagenes": 15,
+   "4_clases": {
+    "ball": {
+     "grupo": {
+      "AP50": 0.255,
+      "IC95": [
+       0.069,
+       0.465
+      ]
+     },
+     "reentrenado": {
+      "AP50": 0.267,
+      "IC95": [
+       0.069,
+       0.465
+      ]
+     },
+     "dif_reentrenado_menos_grupo": {
+      "valor": 0.012,
+      "IC95": [
+       -0.198,
+       0.198
+      ]
+     }
+    },
+    "goalkeeper": {
+     "grupo": {
+      "AP50": 0.95,
+      "IC95": [
+       0.875,
+       1.0
+      ]
+     },
+     "reentrenado": {
+      "AP50": 0.708,
+      "IC95": [
+       0.451,
+       0.921
+      ]
+     },
+     "dif_reentrenado_menos_grupo": {
+      "valor": -0.242,
+      "IC95": [
+       -0.502,
+       -0.049
+      ]
+     }
+    },
+    "player": {
+     "grupo": {
+      "AP50": 0.968,
+      "IC95": [
+       0.954,
+       0.987
+      ]
+     },
+     "reentrenado": {
+      "AP50": 0.953,
+      "IC95": [
+       0.925,
+       0.977
+      ]
+     },
+     "dif_reentrenado_menos_grupo": {
+      "valor": -0.015,
+      "IC95": [
+       -0.044,
+       0.001
+      ]
+     }
+    },
+    "referee": {
+     "grupo": {
+      "AP50": 0.924,
+      "IC95": [
+       0.872,
+       0.97
+      ]
+     },
+     "reentrenado": {
+      "AP50": 0.643,
+      "IC95": [
+       0.439,
+       0.813
+      ]
+     },
+     "dif_reentrenado_menos_grupo": {
+      "valor": -0.281,
+      "IC95": [
+       -0.457,
+       -0.131
+      ]
+     }
+    }
+   },
+   "persona_balon": {
+    "persona": {
+     "grupo": {
+      "AP50": 0.972,
+      "IC95": [
+       0.954,
+       0.985
+      ]
+     },
+     "reentrenado": {
+      "AP50": 0.963,
+      "IC95": [
+       0.95,
+       0.977
+      ]
+     },
+     "coco": {
+      "AP50": 0.75,
+      "IC95": [
+       0.71,
+       0.806
+      ]
+     },
+     "dif_reentrenado_menos_grupo": {
+      "valor": -0.009,
+      "IC95": [
+       -0.019,
+       0.005
+      ]
+     },
+     "dif_reentrenado_menos_coco": {
+      "valor": 0.214,
+      "IC95": [
+       0.161,
+       0.252
+      ]
+     }
+    },
+    "balon": {
+     "grupo": {
+      "AP50": 0.255,
+      "IC95": [
+       0.069,
+       0.465
+      ]
+     },
+     "reentrenado": {
+      "AP50": 0.267,
+      "IC95": [
+       0.069,
+       0.465
+      ]
+     },
+     "coco": {
+      "AP50": 0.0,
+      "IC95": [
+       0.0,
+       0.0
+      ]
+     },
+     "dif_reentrenado_menos_grupo": {
+      "valor": 0.012,
+      "IC95": [
+       -0.198,
+       0.198
+      ]
+     },
+     "dif_reentrenado_menos_coco": {
+      "valor": 0.267,
+      "IC95": [
+       0.069,
+       0.465
+      ]
+     }
+    }
+   }
+  },
+  "prueba_ampliada": {
+   "imagenes": 67,
+   "4_clases": {
+    "ball": {
+     "grupo": {
+      "AP50": 0.316,
+      "IC95": [
+       0.203,
+       0.442
+      ]
+     },
+     "reentrenado": {
+      "AP50": 0.292,
+      "IC95": [
+       0.182,
+       0.413
+      ]
+     },
+     "dif_reentrenado_menos_grupo": {
+      "valor": -0.025,
+      "IC95": [
+       -0.09,
+       0.031
+      ]
+     }
+    },
+    "goalkeeper": {
+     "grupo": {
+      "AP50": 0.942,
+      "IC95": [
+       0.884,
+       0.992
+      ]
+     },
+     "reentrenado": {
+      "AP50": 0.787,
+      "IC95": [
+       0.664,
+       0.895
+      ]
+     },
+     "dif_reentrenado_menos_grupo": {
+      "valor": -0.155,
+      "IC95": [
+       -0.269,
+       -0.06
+      ]
+     }
+    },
+    "player": {
+     "grupo": {
+      "AP50": 0.987,
+      "IC95": [
+       0.978,
+       0.989
+      ]
+     },
+     "reentrenado": {
+      "AP50": 0.968,
+      "IC95": [
+       0.959,
+       0.978
+      ]
+     },
+     "dif_reentrenado_menos_grupo": {
+      "valor": -0.019,
+      "IC95": [
+       -0.027,
+       -0.009
+      ]
+     }
+    },
+    "referee": {
+     "grupo": {
+      "AP50": 0.926,
+      "IC95": [
+       0.901,
+       0.952
+      ]
+     },
+     "reentrenado": {
+      "AP50": 0.686,
+      "IC95": [
+       0.611,
+       0.757
+      ]
+     },
+     "dif_reentrenado_menos_grupo": {
+      "valor": -0.24,
+      "IC95": [
+       -0.31,
+       -0.177
+      ]
+     }
+    }
+   },
+   "persona_balon": {
+    "persona": {
+     "grupo": {
+      "AP50": 0.985,
+      "IC95": [
+       0.977,
+       0.988
+      ]
+     },
+     "reentrenado": {
+      "AP50": 0.972,
+      "IC95": [
+       0.967,
+       0.979
+      ]
+     },
+     "coco": {
+      "AP50": 0.698,
+      "IC95": [
+       0.677,
+       0.723
+      ]
+     },
+     "dif_reentrenado_menos_grupo": {
+      "valor": -0.014,
+      "IC95": [
+       -0.017,
+       -0.007
+      ]
+     },
+     "dif_reentrenado_menos_coco": {
+      "valor": 0.274,
+      "IC95": [
+       0.249,
+       0.296
+      ]
+     }
+    },
+    "balon": {
+     "grupo": {
+      "AP50": 0.316,
+      "IC95": [
+       0.203,
+       0.442
+      ]
+     },
+     "reentrenado": {
+      "AP50": 0.292,
+      "IC95": [
+       0.182,
+       0.413
+      ]
+     },
+     "coco": {
+      "AP50": 0.002,
+      "IC95": [
+       0.0,
+       0.023
+      ]
+     },
+     "dif_reentrenado_menos_grupo": {
+      "valor": -0.025,
+      "IC95": [
+       -0.09,
+       0.031
+      ]
+     },
+     "dif_reentrenado_menos_coco": {
+      "valor": 0.289,
+      "IC95": [
+       0.177,
+       0.405
+      ]
+     }
+    }
+   }
+  }
+ }
+}

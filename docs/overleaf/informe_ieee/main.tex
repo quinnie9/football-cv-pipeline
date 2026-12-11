@@ -1,0 +1,437 @@
+\documentclass[conference]{IEEEtran}
+
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[spanish,es-tabla,es-nodecimaldot]{babel}
+% Citas autor-año y referencias en APA 7: biblatex (style=apa) con Biber.
+% Overleaf ejecuta Biber solo. No cargar el paquete cite: es incompatible con biblatex.
+\usepackage{csquotes}
+\usepackage[style=apa,backend=biber]{biblatex}
+\addbibresource{referencias.bib}
+\usepackage{amsmath,amssymb,amsfonts}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{url}
+\usepackage{enumitem}
+\usepackage{tikz}
+\usetikzlibrary{positioning,arrows.meta,babel}
+\usepackage{hyperref}
+
+\hypersetup{colorlinks=true,linkcolor=black,citecolor=black,urlcolor=blue!40!black}
+\renewcommand*{\bibfont}{\footnotesize}
+
+\begin{document}
+
+\title{Análisis Offline de Video de Fútbol mediante un Pipeline Híbrido de Visión por Computador}
+
+\author{
+\IEEEauthorblockN{Quinnie Villarreal, Oscar González, Yohan Camilo Sánchez Meza,\\
+Elisa Betancourt Uribe, Luis Fernando Becerra Monsalve}
+\IEEEauthorblockA{Deep Learning --- Grupo 9\\
+Universidad Nacional de Colombia}
+}
+
+\maketitle
+
+% =====================================================================
+\begin{abstract}
+Este trabajo desarrolla y evalúa un pipeline \emph{offline} aplicado a video de fútbol para seguir las trayectorias de los jugadores, mantener su identidad temporal, asignarles un equipo y estimar su velocidad y distancia sobre el plano del campo. El sistema emplea un detector YOLO11n (2,6\,M de parámetros) preentrenado en COCO y ajustado (\emph{fine-tuning}) para reconocer jugadores, porteros, árbitros y balón, que es el único componente de aprendizaje profundo, junto con ByteTrack para el seguimiento, agrupamiento K-Means del color de la camiseta, compensación del movimiento de cámara por flujo óptico de Lucas--Kanade y una homografía fija por clip. En validación, el detector alcanzó un mAP50 global de 0,758 (0,766 en prueba): 0,976 para jugadores, 0,968 para porteros y 0,837 para árbitros; para el balón obtuvo un recall de 0,20 y un mAP50 de 0,251. Frente a YOLO11n de COCO sin ajustar, el AP50 de la clase persona subió de 0,67 a 0,97 y el del balón de 0 a 0,23. Estas cifras usan la partición oficial del conjunto de datos, que es por imagen y deja fotogramas de los mismos clips en entrenamiento y evaluación. Al reentrenar con cuatro partidos completos fuera del entrenamiento, el AP50 de árbitros bajó de 0,92 a 0,64 y el de porteros de 0,95 a 0,71, mientras que el de personas se mantuvo (0,96, frente a 0,75 de COCO) y el del balón siguió en 0,27. Con fines exploratorios se implementó un módulo de posesión basado en la proximidad balón--jugador, que se excluyó del resultado final porque el balón solo se detectó en el 12\,\% de los fotogramas del clip continuo. Sobre un clip continuo de 30\,s se proyectaron 10\,144 posiciones de jugador al plano métrico y el número de identificadores únicos se redujo de $\approx$1\,071 (montaje por cortes) a 58. El pipeline entrega trayectorias con identificador, asignación de equipo y etiquetas de velocidad y distancia, presentadas como estimaciones ópticas y no como telemetría.
+\end{abstract}
+
+\begin{IEEEkeywords}
+Análisis deportivo, detección de objetos, YOLO11, ByteTrack, seguimiento multiobjeto, homografía, flujo óptico, detección del balón, analítica de fútbol.
+\end{IEEEkeywords}
+
+% =====================================================================
+\section{Introducción}
+\label{sec:intro}
+
+El análisis automatizado de video deportivo se ha convertido en una de las aplicaciones más visibles de la visión por computador. En el fútbol, conocer la ubicación de cada jugador a lo largo del partido permite calcular distancias recorridas, estudiar la estructura táctica de un equipo y orientar la preparación física. Los clubes que no disponen de sensores portátiles (GPS/LPS), así como academias y proveedores de datos, recurren a sistemas que convierten las grabaciones en trayectorias, identifican equipos y generan métricas de carga \parencite{manafifard2017survey}.
+
+Construir un sistema de este tipo exige integrar varios componentes: detección de objetos, seguimiento de múltiples objetivos (MOT), identificación de equipos y calibración de la cámara para convertir píxeles en metros. Los errores de cada etapa se propagan a las siguientes. El balón es el caso más difícil: es pequeño, se desplaza rápido, se deforma por desenfoque de movimiento y suele quedar ocluido \parencite{huang2019tracknet}; y, sin embargo, es la entrada de la posesión y del reconocimiento de eventos. Por eso conviene evaluar cada módulo por separado antes de combinar sus salidas en métricas de más alto nivel.
+
+Este trabajo parte del enfoque didáctico de \textcite{tarek2024video,tarek2024repo} y lo reimplementa y evalúa de forma explícita. Las contribuciones son:
+\begin{itemize}[leftmargin=*,itemsep=1pt]
+  \item Un pipeline \emph{offline} reproducible que encadena un detector YOLO11n ajustado \parencite{yolo11_ultralytics}, ByteTrack \parencite{zhang2022bytetrack}, asignación de equipos por K-Means, compensación de cámara por flujo óptico de Lucas--Kanade \parencite{lucas1981iterative} y una homografía fija por clip.
+  \item Una evaluación por clase del detector, que incluye una partición por partido para medir el efecto de la fuga entre entrenamiento y evaluación, con una decisión explícita de continuar o no (\emph{go/no-go}) para cada módulo dependiente.
+  \item Un análisis de cómo la continuidad del video condiciona el seguimiento (identificadores únicos, balón detectado) y de por qué la posesión no puede reportarse con el recall de balón obtenido.
+\end{itemize}
+
+Las medidas cinemáticas se presentan sobre un clip continuo de la familia DFL (\emph{Bundesliga Data Shootout}; \cite{dfl2022kaggle}) con la homografía fija del tutorial; un video de la Copa Mundial de 2022 y un clip de SoccerNet se usan únicamente para evaluar cualitativamente el seguimiento y la asignación de equipos. El resto del documento revisa el estado del arte (Sec.~\ref{sec:estado}), describe la metodología (Sec.~\ref{sec:metodologia}), las decisiones de diseño (Sec.~\ref{sec:descartes}), los resultados (Sec.~\ref{sec:resultados}) y cierra con limitaciones, trabajo futuro, aplicaciones y conclusiones.
+
+% =====================================================================
+\section{Estado del arte}
+\label{sec:estado}
+
+\subsection{Detección de objetos}
+Los detectores de una etapa de la familia YOLO \parencite{redmon2016yolo} predicen cajas y clases en una sola pasada y dominan las aplicaciones de tiempo real. En las versiones de Ultralytics, YOLOv8 adoptó una cabeza sin anclas, y YOLO11 \parencite{yolo11_ultralytics,khanam2024yolov11} la conserva e incorpora los bloques C3k2 y C2PSA para mejorar la relación precisión--costo; la variante \emph{nano} cuesta pocos GFLOPs y permite iterar en hardware modesto. Como alternativa, los detectores basados en transformers como RT-DETR \parencite{zhao2024rtdetr} eliminan la supresión de no máximos. De las clases de COCO \parencite{lin2014coco}, solo \texttt{person} y \texttt{sports ball} sirven para el fútbol, y no distinguen jugador, portero ni árbitro, por lo que el dominio futbolístico requiere ajuste fino con clases específicas. Para objetos pequeños se han propuesto la inferencia por mosaicos (SAHI; \cite{akyon2022sahi}) y redes dedicadas al balón que explotan varios fotogramas consecutivos, como TrackNet \parencite{huang2019tracknet}.
+
+\subsection{Seguimiento multiobjeto}
+El paradigma dominante es \emph{tracking-by-detection}. SORT \parencite{bewley2016sort} combina un filtro de Kalman con asociación húngara por IoU; DeepSORT \parencite{wojke2017deepsort} añade descriptores de apariencia. ByteTrack \parencite{zhang2022bytetrack} asocia también las detecciones de baja confianza en una segunda ronda, lo que reduce las pérdidas por oclusión sin un modelo de re-identificación. OC-SORT \parencite{cao2023ocsort} corrige la deriva del filtro de Kalman durante las oclusiones apoyándose en las observaciones, y BoT-SORT \parencite{aharon2022botsort} añade compensación del movimiento de cámara y descriptores de apariencia. En fútbol, SoccerNet-Tracking \parencite{cioppa2022soccernettracking} y SportsMOT \parencite{cui2023sportsmot} muestran que la apariencia casi idéntica entre compañeros y los movimientos bruscos hacen de los cambios de identidad (\emph{ID switches}) el principal problema abierto.
+
+\subsection{Identificación de equipos}
+El enfoque clásico agrupa el color dominante de la camiseta con K-Means \parencite{lloyd1982kmeans,arthur2007kmeanspp}, sin supervisión y sin conocer de antemano los uniformes. \textcite{koshkina2021contrastive} aprenden representaciones de apariencia por aprendizaje contrastivo, sin etiquetas, y las comparan con características de color para agrupar jugadores en video de hockey; su posible ventaja en fútbol, por ejemplo con sombras o uniformes parecidos, no se ha comprobado en este trabajo.
+
+\subsection{Calibración y geometría del campo}
+Una homografía $H\in\mathbb{R}^{3\times3}$ relaciona el plano del césped con la imagen \parencite{hartley2004multiple}. Puede estimarse manualmente con cuatro o más correspondencias, o de forma automática a partir de líneas y puntos clave del campo \parencite{homayounfar2017sports,chen2019sports}; SoccerNet incluye retos específicos de calibración \parencite{giancola2022soccernet2022}. Cuando la cámara se desplaza, el flujo óptico disperso de Lucas--Kanade \parencite{lucas1981iterative,bouguet2001pyramidal} sobre esquinas de Shi--Tomasi \parencite{shi1994good} permite estimar el movimiento global y separarlo del movimiento de los jugadores.
+
+\subsection{Eventos y posesión}
+SoccerNet \parencite{giancola2018soccernet,deliege2021soccernetv2} formalizó la detección de acciones (\emph{action spotting}) sobre partidos completos. La posesión puede inferirse con modelos supervisados de interacción jugador--balón o, en sistemas ligeros, con reglas de proximidad; estas últimas dependen por completo de que el balón se detecte de forma casi continua.
+
+% =====================================================================
+\section{Metodología}
+\label{sec:metodologia}
+
+\subsection{Objetivo experimental}
+Construir y evaluar un pipeline \emph{offline} que, a partir de un video de partido, estime: (i)~la localización de jugadores y clases auxiliares, (ii)~su identidad temporal mediante seguimiento, (iii)~su afiliación a uno de dos equipos y (iv)~magnitudes de movimiento en el plano del campo (velocidad y distancia). La posesión se estudió como módulo dependiente del balón y, a la luz de las métricas de detección, \textbf{se excluyó del experimento final} (Secs.~\ref{sec:descartes} y~\ref{sec:resultados}).
+
+\subsection{Arquitectura del pipeline}
+La Fig.~\ref{fig:pipeline} resume el flujo. Solo el detector es un componente de aprendizaje profundo; las demás etapas son algoritmos clásicos de visión y geometría:
+\begin{equation}
+\text{Video}\!\rightarrow\!\text{YOLO}_{\text{FT}}\!\rightarrow\!\text{ByteTrack}\!\rightarrow\!\text{equipos}\!\rightarrow\!\text{flujo}\!\rightarrow\!H\!\rightarrow\!\text{km/h, m}.
+\label{eq:pipe}
+\end{equation}
+
+\begin{figure*}[!t]
+\centering
+\begin{tikzpicture}[
+  node distance=4mm,
+  box/.style={draw, rounded corners=2pt, align=center, minimum height=11mm, text width=21mm, font=\footnotesize},
+  dl/.style={box, fill=black!12, very thick},
+  off/.style={box, dashed, text=black!55},
+  arr/.style={-{Stealth[length=2mm]}, thick}]
+\node[box] (v) {Video\\(25 fps)};
+\node[dl, right=of v] (d) {YOLO11n\\ajustado};
+\node[box, right=of d] (t) {ByteTrack\\(IDs)};
+\node[box, right=of t] (e) {Equipos\\K-Means};
+\node[box, right=of e] (c) {Cámara\\Lucas--Kanade};
+\node[box, right=of c] (h) {Homografía\\$H$ fija};
+\node[box, right=of h] (s) {Velocidad y\\distancia};
+\node[off, below=6mm of e] (p) {Posesión\\(excluida)};
+\draw[arr] (v)--(d); \draw[arr] (d)--(t); \draw[arr] (t)--(e);
+\draw[arr] (e)--(c); \draw[arr] (c)--(h); \draw[arr] (h)--(s);
+\draw[arr, dashed, black!55] (e)--(p);
+\end{tikzpicture}
+\caption{Pipeline evaluado. El recuadro sombreado es el único componente de aprendizaje profundo; la posesión se implementó, pero no forma parte del resultado reportado.}
+\label{fig:pipeline}
+\end{figure*}
+
+\subsection{Datos}
+El detector se entrenó con el conjunto \texttt{football-players-detection} (v1) de \textcite{roboflow_dataset}, licencia CC BY 4.0, con cuatro clases. La Tabla~\ref{tab:dataset} muestra el desbalance: hay unas 24 cajas de jugador por cada caja de balón en entrenamiento. Se usó la partición oficial de Roboflow, que es por imagen y no por video: las 612 imágenes de entrenamiento son 204 fotogramas distintos de 54 clips, cada uno en tres versiones aumentadas, y los 24 clips de validación y los 12 de prueba también tienen fotogramas en entrenamiento (ningún fotograma se repite tal cual). Las métricas oficiales miden, por tanto, fotogramas nuevos de clips ya vistos. Para medir cuánto las infla esa fuga se reentrenó el detector con una partición por partido (Sec.~\ref{sec:sinfuga}). El clip de la demostración (\texttt{08fd33\_4}) no está en el conjunto de datos, aunque sí otros cuatro clips de su mismo grupo (\texttt{08fd33}). Para inferencia se usaron (a)~un clip continuo DFL de 30\,s (1\,920$\times$1\,080\,px, 25\,fps, 750 fotogramas), (b)~un montaje de 45\,s con cortes del mismo origen (1\,123 fotogramas), (c)~un fragmento de la final de la Copa Mundial 2022 y (d)~un clip de SoccerNet (acceso con acuerdo de confidencialidad); los dos últimos, solo para análisis cualitativo.
+
+\begin{table}[!t]
+\caption{Partición del conjunto de datos y número de cajas por clase}
+\label{tab:dataset}
+\centering
+\begin{tabular}{@{}lrrrrr@{}}
+\toprule
+\textbf{Conjunto} & \textbf{Imág.} & \textbf{Balón} & \textbf{Portero} & \textbf{Jugador} & \textbf{Árbitro} \\
+\midrule
+Entrenamiento & 612 & 519 & 435 & 12\,228 & 1\,401 \\
+Validación & 38 & 35 & 27 & 754 & 89 \\
+Prueba & 13 & 11 & 11 & 259 & 29 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Detector}
+Se ajustó YOLO11n (2,6\,M de parámetros) desde pesos COCO, es decir, por transferencia de aprendizaje: se reutiliza la red convolucional preentrenada y se reentrena con las cuatro clases del fútbol. El ajuste duró 50 épocas (paciencia 20), con imágenes de 640\,px, lote de 16, optimizador AdamW (tasa inicial 0,00125, elegida automáticamente por Ultralytics) y semilla 42 en modo determinista, en un portátil con GPU Apple (MPS); tardó 17,9\,min y se conservó el checkpoint de la época 45, el de mejor mAP50-95 en validación. Como ese checkpoint se eligió con la validación, la prueba es la única estimación que no intervino en ninguna decisión. Las pérdidas de entrenamiento y validación bajan juntas y las métricas se estabilizan desde la época 30, aproximadamente, sin señales de sobreajuste en esta partición (Fig.~\ref{fig:curvas}). Como línea base se evaluó YOLO11n de COCO sin ajustar, fusionando jugador, portero y árbitro en una clase persona y comparando el balón con \texttt{sports ball}. En inferencia se usó un umbral de confianza de 0,2. Para el balón se probó además una pasada dedicada a 1\,280\,px con confianza mínima 0,02, que conserva la caja de balón de mayor confianza entre 6 y 60\,px.
+
+\begin{figure*}[!t]
+\centering
+\includegraphics[width=\textwidth]{figuras/curvas_entrenamiento.png}
+\caption{Entrenamiento de YOLO11n (50 épocas, 640\,px, lote de 16). Izquierda: pérdidas de caja (\emph{box}), clasificación (\emph{cls}) y \emph{dfl} en entrenamiento (línea continua) y validación (discontinua); \emph{dfl} es la \emph{distribution focal loss} de las cajas de YOLO, no la liga DFL. Derecha: precisión, recall, mAP50 y mAP50-95 de las cuatro clases en validación (38 imágenes). La línea punteada marca la época 45, cuyo checkpoint se conservó por tener el mejor mAP50-95.}
+\label{fig:curvas}
+\end{figure*}
+
+\subsection{Seguimiento}
+Se usó la implementación de ByteTrack de Ultralytics con su configuración por defecto. Las detecciones de portero se fusionan con la clase jugador para no fragmentar su identidad; el balón no se rastrea con ByteTrack, sino que se conserva la caja de mayor confianza por fotograma.
+
+\subsection{Asignación de equipos}
+Para cada jugador se recorta la mitad superior de su caja (torso). Un primer K-Means ($k=2$) sobre los píxeles separa camiseta y fondo; el clúster de fondo es el mayoritario entre las cuatro esquinas del recorte. Un segundo K-Means ($k=2$) sobre los colores de camiseta de todos los jugadores del primer fotograma define los centroides de los dos equipos, y cada identificador conserva su primera asignación.
+
+\subsection{Compensación del movimiento de cámara}
+Se detectan hasta 100 esquinas de Shi--Tomasi \parencite{shi1994good} en dos bandas verticales fijas, heredadas del tutorial para imágenes de 1\,920\,px de ancho: las columnas 0--20 (borde izquierdo) y 900--1\,050\,px (centro de la imagen). Las esquinas se siguen con Lucas--Kanade piramidal (ventana $15\times15$, \texttt{maxLevel}\,=\,2). Si el mayor desplazamiento supera 5\,px, se toma como movimiento de cámara del fotograma $(\Delta x_t,\Delta y_t)$ y se resta de las posiciones de los tracks en ese fotograma. La corrección no se acumula: a cada posición se le resta solo el movimiento del último fotograma, no el acumulado desde el inicio, lo que infla las velocidades durante los giros de cámara (Sec.~\ref{sec:limitaciones}).
+
+\subsection{Transformación de perspectiva}
+Cuatro vértices del césped en la imagen se asocian a un parche métrico de $23{,}32\times68$\,m. La posición de cada jugador (punto medio inferior de la caja, tras restar el movimiento de cámara de ese fotograma) se proyecta con
+\begin{equation}
+\lambda\begin{bmatrix}X\\Y\\1\end{bmatrix} = H\begin{bmatrix}x\\y\\1\end{bmatrix},
+\end{equation}
+y los puntos que caen fuera del polígono calibrado se descartan.
+
+\subsection{Velocidad y distancia}
+Para cada identificador $i$ y ventana de $w=15$ fotogramas, con $f$ la tasa de fotogramas:
+\begin{equation}
+v_i = 3{,}6\,\frac{\lVert \mathbf{p}_i(t+w)-\mathbf{p}_i(t)\rVert_2}{w/f}\ \text{[km/h]},\qquad d_i=\sum_t \lVert \Delta\mathbf{p}_i\rVert_2 .
+\end{equation}
+La distancia $d_i$ suma los desplazamientos entre los extremos de ventanas consecutivas. Se descartan velocidades mayores que 36\,km/h, físicamente implausibles en un partido, y no se dibujan valores menores que 1\,km/h. Como la corrección de cámara no se acumula, en los giros el desplazamiento de la cámara durante la ventana se suma a $v_i$, y si el resultado queda por debajo de 36\,km/h ese filtro no lo descarta.
+
+\subsection{Posesión (exploratoria)}
+El balón se asigna al jugador cuyo pie (esquina inferior de la caja) esté más cerca de su centro, siempre que la distancia sea menor que 70\,px. Los fotogramas sin balón no se rellenan con el último poseedor.
+
+\subsection{Protocolo de evaluación}
+Se reportan precisión, recall, mAP50 y mAP50-95 por clase en los conjuntos de validación y prueba, y la matriz de confusión con el umbral de inferencia (0,2). Frente a la línea base de COCO se compara el AP50 de las clases persona y balón, con un intervalo de confianza del 95\,\% obtenido remuestreando imágenes 2\,000 veces (\emph{bootstrap}). Para medir el efecto de la fuga, el detector se reentrenó con una partición por partido y se comparó con el modelo del grupo en las mismas imágenes de partidos no vistos; la diferencia entre ambos se estima con los mismos remuestreos (diferencia pareada) y se considera real solo si su intervalo excluye el cero (Sec.~\ref{sec:sinfuga}). La pasada dedicada del balón se evalúa por imagen: se cuenta un acierto cuando el centro de la caja elegida queda a menos de 20\,px del balón real. Además se cuentan los identificadores únicos, los fotogramas con balón detectado y las posiciones proyectadas en cada clip. La decisión de continuar con cada módulo dependiente se tomó explícitamente tras inspeccionar estas métricas.
+
+% =====================================================================
+\section{Decisiones de diseño y líneas descartadas}
+\label{sec:descartes}
+
+\begin{enumerate}[leftmargin=*,itemsep=3pt]
+  \item \textbf{Posesión fuera del experimento final.} Con recall de balón de 0,20 en validación (Tabla~\ref{tab:map}) y balón detectado en solo 89 de 750 fotogramas del clip continuo, cualquier porcentaje de posesión está dominado por la ausencia del balón. Por eso la posesión no forma parte del resultado reportado.
+  \item \textbf{Video continuo frente a montaje por cortes.} Un montaje de jugadas cortas rompe la continuidad que asume el tracker: cada corte reinicia los identificadores. Se adoptó un tramo continuo para que IDs y trayectorias sean evaluables (Tabla~\ref{tab:continuo}).
+  \item \textbf{Sin posesión ``rellenada''.} Imputar el último poseedor en fotogramas sin balón produce curvas de posesión artificialmente estables; esa variante se descartó.
+  \item \textbf{No trasladar $H$ entre videos.} La homografía depende del encuadre; usar la de un clip en otro invalida metros y km/h. Las métricas cinemáticas se reportan solo sobre el clip calibrado.
+  \item \textbf{Sin nombres de jugadores por defecto.} Vincular alineaciones a identificadores sin OCR de dorsal ni re-identificación producía etiquetas erróneas tras cada cambio de ID, por lo que se retiró de la demostración principal.
+\end{enumerate}
+
+Se exploraron también un detector de balón con umbral bajo (0,02) a 1\,280\,px y un filtro que descarta saltos implausibles del balón; aumentaron las detecciones, pero su posición siguió sin ser fiable para la posesión: en las imágenes de validación y prueba, 13 de los 31 balones que esa pasada marcaría (42\,\%) están en un sitio equivocado (Sec.~\ref{sec:resultados}).
+
+\subsection{Líneas tecnológicas no exploradas}
+No se compararon experimentalmente otras familias de modelos; se listan como alternativas plausibles, no como descartes empíricos:
+\begin{itemize}[leftmargin=*,itemsep=2pt]
+  \item \textbf{Detección:} variantes mayores (YOLO11s/m), RT-DETR \parencite{zhao2024rtdetr}, SAHI \parencite{akyon2022sahi} o detectores específicos de balón como TrackNet \parencite{huang2019tracknet}.
+  \item \textbf{Tracking:} BoT-SORT \parencite{aharon2022botsort}, OC-SORT \parencite{cao2023ocsort} o DeepSORT \parencite{wojke2017deepsort}.
+  \item \textbf{Identidad:} OCR de dorsal y re-identificación por embeddings.
+  \item \textbf{Geometría:} registro automático del campo por líneas o puntos clave \parencite{homayounfar2017sports,chen2019sports}.
+  \item \textbf{Eventos:} \emph{action spotting} supervisado \parencite{deliege2021soccernetv2} en lugar de umbrales de proximidad.
+\end{itemize}
+
+% =====================================================================
+\section{Resultados}
+\label{sec:resultados}
+
+\subsection{Detección por clase}
+La Tabla~\ref{tab:map} resume el desempeño del detector ajustado, y la Fig.~\ref{fig:pr} muestra sus curvas precisión--recall en validación: las de jugador y portero mantienen una precisión superior a 0,9 hasta un recall de 0,9, aproximadamente, mientras que la del balón cae a cero antes de un recall de 0,3.
+
+\begin{figure}[!t]
+\centering
+\includegraphics[width=\columnwidth]{figuras/curva_PR_val.png}
+\caption{Curvas precisión--recall por clase en validación (38 imágenes, 640\,px). La leyenda da el AP50 de cada clase: \emph{ball} (balón) 0,251, \emph{goalkeeper} (portero) 0,968, \emph{player} (jugador) 0,976 y \emph{referee} (árbitro) 0,837. La curva gruesa es el conjunto de las cuatro clases (mAP50 de 0,758).}
+\label{fig:pr}
+\end{figure}
+
+\begin{table}[!t]
+\caption{Métricas del detector YOLO11n ajustado}
+\label{tab:map}
+\centering
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{@{}llcccc@{}}
+\toprule
+\textbf{Conjunto} & \textbf{Clase} & \textbf{P} & \textbf{R} & \textbf{mAP50} & \textbf{mAP50-95} \\
+\midrule
+Val. & Todas & 0,869 & 0,727 & 0,758 & 0,482 \\
+($n=38$) & Jugador & 0,942 & 0,968 & 0,976 & 0,695 \\
+ & Portero & 0,885 & 0,926 & 0,968 & 0,675 \\
+ & Árbitro & 0,828 & 0,813 & 0,837 & 0,491 \\
+ & \textbf{Balón} & 0,820 & \textbf{0,200} & \textbf{0,251} & 0,066 \\
+\midrule
+Prueba & Todas & 0,821 & 0,780 & 0,766 & 0,496 \\
+($n=13$) & Jugador & 0,951 & 0,950 & 0,972 & 0,696 \\
+ & Portero & 0,883 & 1,000 & 1,000 & 0,726 \\
+ & Árbitro & 0,779 & 0,897 & 0,837 & 0,489 \\
+ & \textbf{Balón} & 0,673 & \textbf{0,273} & \textbf{0,255} & 0,072 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+En esta partición, el ajuste es adecuado para las tres clases de persona (jugador, portero, árbitro). El balón, con recall entre 0,20 y 0,27, no sustenta módulos que dependan de su presencia casi continua; esa asimetría explica la arquitectura final de la Ec.~\eqref{eq:pipe} sin posesión. El conjunto de prueba tiene solo 13 imágenes, por lo que sus cifras son orientativas. Las cifras se reprodujeron exactamente, al tercer decimal, en una evaluación independiente en CPU con los pesos publicados. Aun así, la partición por imagen infla las cifras de árbitros y porteros, como muestra la evaluación por partido (Sec.~\ref{sec:sinfuga}).
+
+La asimetría tiene dos causas medibles. La primera es el tamaño: en las 565 cajas de balón del conjunto, todas en imágenes de 1\,920$\times$1\,080\,px, la mediana es de 11$\times$12\,px y el 82\,\% tiene el lado mayor entre 10 y 20\,px; al reducir la imagen a 640\,px, el balón queda en unos 4\,px, menos que la celda de 8\,px de la escala más fina de YOLO11 (P3). Al evaluar a 1\,280\,px, el recall del balón sube de 0,20 a 0,30 en validación (de 0,27 a 0,36 en prueba) y su mAP50, de 0,25 a 0,31, aunque baja la precisión de las demás clases porque el modelo se entrenó a 640\,px. La segunda es el desbalance de clases: unas 24 cajas de jugador por cada caja de balón (Tabla~\ref{tab:dataset}).
+
+\subsection{Comparación con la línea base de COCO}
+La Tabla~\ref{tab:coco} compara YOLO11n de COCO sin ajustar con el modelo ajustado en las dos clases comunes. El ajuste fino sube el AP50 de las personas unos 30 puntos, con intervalos que no se solapan, y además separa jugador, portero y árbitro, algo que COCO no puede hacer. COCO sí tiene la clase \texttt{sports ball}, pero no encontró ningún balón en las 51 imágenes. Los intervalos del balón son muy anchos porque solo hay 35 y 11 balones etiquetados: en validación el intervalo no incluye el cero, así que la mejora no se explica por ruido, pero en prueba sí lo incluye. Para los dos modelos se usó el mismo procedimiento; por cómo se redimensiona cada imagen, sus valores difieren hasta en 0,05 de los oficiales de la Tabla~\ref{tab:map} en las clases con pocos ejemplos, de modo que esta tabla solo sirve para comparar los dos modelos entre sí.
+
+\begin{table}[!t]
+\caption{AP50 de COCO sin ajustar frente al modelo ajustado (IC 95\,\% por \emph{bootstrap})}
+\label{tab:coco}
+\centering
+\footnotesize
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{@{}llcc@{}}
+\toprule
+\textbf{Conjunto} & \textbf{Clase} & \textbf{COCO sin ajustar} & \textbf{Ajustado} \\
+\midrule
+Val. & Persona & 0,67 [0,63--0,72] & \textbf{0,97} [0,96--0,98] \\
+ & Balón & 0,00 (0 de 35) & \textbf{0,23} [0,11--0,38] \\
+\midrule
+Prueba & Persona & 0,67 [0,62--0,73] & \textbf{0,96} [0,94--0,98] \\
+ & Balón & 0,00 (0 de 11) & \textbf{0,28} [0,00--0,55] \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Evaluación sin fuga (partición por partido)}
+\label{sec:sinfuga}
+Para medir cuánto infla las cifras la partición por imagen, se reentrenó YOLO11n apartando partidos completos. El nombre de cada imagen indica su partido, y hay 15. Con semilla 42 se barajaron los 12 partidos que tienen imágenes de validación o prueba y se apartaron, en ese orden, hasta quitar al menos el 25\,\% del entrenamiento: quedaron fuera 4 partidos (el 25,5\,\%). El modelo reentrenado usa 456 imágenes de entrenamiento (152 fotogramas $\times$ 3 aumentos) de los otros 11 partidos, y su mejor época se escogió con 36 imágenes de selección: las de validación y prueba oficiales de esos mismos partidos. La \emph{prueba limpia} son las 15 imágenes de validación y prueba oficiales de los 4 partidos apartados (299 jugadores, 12 porteros, 35 árbitros y 15 balones), y la \emph{prueba ampliada} (67 imágenes, 58 balones) le añade un ejemplar de cada fotograma de entrenamiento de esos partidos. Ninguna de las dos se usó para entrenar ni para escoger el modelo, y COCO tampoco vio esos partidos. La configuración es la misma del modelo del grupo (50 épocas, paciencia 20, lote de 16, 640\,px, semilla 42, modo determinista), pero en CPU, durante unas 2\,h; el entrenamiento se interrumpió en la época 30, se reanudó desde el último checkpoint y su mejor época fue la 49.
+
+\begin{table}[!t]
+\caption{AP50 en la prueba limpia: 15 imágenes de 4 partidos apartados (IC 95\,\% por \emph{bootstrap}, 2\,000 remuestreos)}
+\label{tab:sinfuga}
+\centering
+\footnotesize
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{@{}lccc@{}}
+\toprule
+\textbf{Clase} & \textbf{Grupo} & \textbf{Reentrenado} & \textbf{Diferencia} \\
+ & \scriptsize (vio los partidos) & \scriptsize (no los vio) & \scriptsize (pareada) \\
+\midrule
+Balón & 0,26 & 0,27 & +0,01 \\
+ & \scriptsize [0,07--0,47] & \scriptsize [0,07--0,47] & \scriptsize [$-$0,20 a 0,20] \\
+Portero & 0,95 & 0,71 & \textbf{$-$0,24} \\
+ & \scriptsize [0,88--1,00] & \scriptsize [0,45--0,92] & \scriptsize [$-$0,50 a $-$0,05] \\
+Jugador & 0,97 & 0,95 & $-$0,02 \\
+ & \scriptsize [0,95--0,99] & \scriptsize [0,93--0,98] & \scriptsize [$-$0,04 a 0,00] \\
+Árbitro & 0,92 & 0,64 & \textbf{$-$0,28} \\
+ & \scriptsize [0,87--0,97] & \scriptsize [0,44--0,81] & \scriptsize [$-$0,46 a $-$0,13] \\
+\midrule
+Persona & 0,97 & 0,96 & \textbf{+0,21}$^{*}$ \\
+ & & \scriptsize [0,95--0,98] & \scriptsize [0,16 a 0,25] \\
+\bottomrule
+\multicolumn{4}{@{}p{0.95\columnwidth}@{}}{\scriptsize $^{*}$Diferencia del reentrenado frente a COCO sin ajustar, que obtiene 0,75 [0,71--0,81] en las mismas 15 imágenes.}
+\end{tabular}
+\end{table}
+
+\begin{figure*}[!t]
+\centering
+\includegraphics[width=\textwidth]{figuras/particion_por_partido.png}
+\caption{Evaluación sin fuga. (a)~Prueba limpia: AP50 por clase en 15 imágenes de 4 partidos apartados, para el modelo del grupo (partición por imagen, que vio fotogramas de esos partidos) y el reentrenado con partición por partido (que no los vio). (b)~Prueba ampliada (67 imágenes de los mismos partidos): persona y balón del modelo reentrenado frente a COCO sin ajustar; el modelo del grupo no aparece porque entrenó con parte de esas imágenes. Las barras de error son intervalos de confianza del 95\,\% por \emph{bootstrap} de imágenes.}
+\label{fig:sinfuga}
+\end{figure*}
+
+La Tabla~\ref{tab:sinfuga} y la Fig.~\ref{fig:sinfuga} resumen el resultado. La fuga inflaba sobre todo a árbitros y porteros: en partidos no vistos, su AP50 baja de 0,92 a 0,64 y de 0,95 a 0,71, y el intervalo de ambas diferencias excluye el cero, así que no es ruido. Son las clases con menos ejemplos y su uniforme cambia de un partido a otro; la hipótesis, sin comprobar, es que el modelo había aprendido los uniformes de esos partidos. Los jugadores casi no cambian (0,97 frente a 0,95), y la ganancia del ajuste fino sobre COCO se mantiene en partidos no vistos: persona, 0,96 frente a 0,75 (+0,21 [0,16 a 0,25]), y en la prueba ampliada, 0,97 frente a 0,70 (+0,27 [0,25 a 0,30]). El balón no cambia (0,27 frente a 0,26): su problema no es la fuga, sino el tamaño y el desbalance; en la prueba ampliada llega a 0,29 [0,18--0,41], frente a 0 de COCO. El mAP50 global del reentrenado es 0,700 en la prueba limpia y 0,713 en la ampliada, frente a 0,787 del modelo del grupo en las mismas 15 imágenes.
+
+Hay tres advertencias. Se usó una sola semilla. La prueba limpia tiene solo 15 imágenes, de modo que los intervalos son anchos (el del balón va de 0,07 a 0,47). Y el modelo reentrenado tuvo un 25\,\% menos de datos, así que parte de la caída de árbitros y porteros puede deberse a eso y no solo a la fuga.
+
+\subsection{Matriz de confusión y falsos positivos del balón}
+La Tabla~\ref{tab:confusion} resume la matriz de confusión en validación con el umbral del pipeline (0,2), y la Fig.~\ref{fig:confusion} la muestra normalizada por clase real. Las personas casi no se confunden entre sí: 4 jugadores reales salen como otra clase y 5 árbitros como jugador. El balón no falla por confusión con otras clases, sino porque no se detecta: 26 de 35 quedan sin detectar. Sobre el fondo aparecen 70 falsos jugadores y 28 falsos árbitros, que no se revisaron uno por uno y pueden ser personas sin etiquetar fuera del campo. En prueba el patrón se repite: jugador 248 de 259, portero 11 de 11, árbitro 26 de 29 y balón 3 de 11.
+
+\begin{figure}[!t]
+\centering
+% trim (en bp) solo quita los márgenes blancos y el título en inglés de la imagen.
+\includegraphics[width=\columnwidth,trim={85 36 120 29},clip]{figuras/matriz_confusion_norm_val.png}
+\caption{Matriz de confusión normalizada en validación, con confianza 0,2. Columnas: clase real; filas: clase predicha (\emph{ball}: balón; \emph{goalkeeper}: portero; \emph{player}: jugador; \emph{referee}: árbitro; \emph{background}: fondo). Cada columna suma 1. Del balón real se detecta el 23\,\% y el 74\,\% queda sin detectar (fila \emph{background}). La última columna reparte los falsos positivos sobre el fondo: el 65\,\% sale como jugador y el 26\,\% como árbitro.}
+\label{fig:confusion}
+\end{figure}
+
+\begin{table}[!t]
+\caption{Matriz de confusión resumida (validación, confianza 0,2)}
+\label{tab:confusion}
+\centering
+\footnotesize
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{@{}lcccc@{}}
+\toprule
+\textbf{Clase real} & \textbf{Correctas} & \textbf{Otra clase} & \textbf{Sin detectar} & \textbf{Falsos (fondo)} \\
+\midrule
+Jugador & 733/754 & 4 & 17 & 70 \\
+Portero & 25/27 & 1 & 1 & 4 \\
+Árbitro & 74/89 & 5 & 10 & 28 \\
+Balón & 8/35 & 1 & 26 & 5 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Bajar el umbral no resuelve el balón. Con la pasada dedicada (1\,280\,px, confianza 0,02), en las 51 imágenes de validación y prueba el balón se marca bien en 18 de las 46 que lo contienen, se marca otro objeto en 12 y no se marca nada en 16; además, una de las 5 imágenes sin balón recibe una caja. De los 31 balones que dibujaría, 13 (42\,\%) están en un sitio equivocado, sobre todo manchas blancas del césped, botines y medias (Fig.~\ref{fig:falsosbalon}). Con la pasada normal hay pocos falsos (3 de 17 cajas), pero solo se encuentran 14 de los 46 balones. El umbral bajo cambia falsos negativos por falsos positivos, y ninguna de las dos pasadas ofrece un balón fiable para medir la posesión.
+
+\begin{figure*}[!t]
+\centering
+\includegraphics[width=\textwidth]{figuras/falsos_balon_pasada_dedicada.jpg}
+\caption{Los 12 balones falsos de mayor confianza de la pasada dedicada al balón (1\,280\,px, confianza mínima 0,02) en las imágenes de validación y prueba. El círculo rojo marca la caja elegida, y la cifra, su confianza (de 0,64 a 0,06). A simple vista son manchas blancas del césped, parecidas a los puntos de penal o del centro, y algunos botines y medias.}
+\label{fig:falsosbalon}
+\end{figure*}
+
+\subsection{Seguimiento y continuidad del video}
+La Tabla~\ref{tab:continuo} compara el montaje por cortes con el clip continuo. En el montaje, cada corte reinicia el tracker y genera $\approx$1\,071 identificadores únicos para unos 22 jugadores reales; en el clip continuo la cifra baja a 58. La fracción de fotogramas con balón detectado también sube del 3,8\,\% al 12\,\%, todavía insuficiente para la posesión.
+
+\begin{table}[!t]
+\caption{Montaje por cortes frente a clip continuo}
+\label{tab:continuo}
+\centering
+\begin{tabular}{@{}lcc@{}}
+\toprule
+\textbf{Métrica} & \textbf{Montaje (45\,s)} & \textbf{Continuo (30\,s)} \\
+\midrule
+Fotogramas & 1\,123 & 750 \\
+IDs únicos de jugador & $\approx$1\,071 & 58 \\
+Fotogramas con balón & 43 (3,8\,\%) & 89 (11,9\,\%) \\
+Fotogramas con poseedor asignado & 36 & 75 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Equipos y cinemática}
+La bitácora de equipos corresponde al montaje por cortes: allí K-Means separó dos centroides claramente distintos (uno claro y otro oscuro) a partir de 21 jugadores del primer fotograma. En el clip continuo, la separación de equipos solo se revisó a simple vista. Como cada identificador conserva su primera asignación, un intercambio de identidades arrastra el color equivocado: en el video de demostración ocurre uno a los 11,6\,s. En ese clip, el estimador de cámara detectó desplazamiento en 317 de 750 fotogramas, y se proyectaron 10\,144 posiciones de jugador al plano métrico. El registro del grupo reporta $\approx$28,5\,s para los 750 fotogramas en un portátil con GPU Apple (MPS), pero esa ejecución leyó las pistas y el movimiento de cámara ya guardados, así que no incluye la detección. Según los registros de validación del grupo, la detección añadiría unos 12\,ms por fotograma a 640\,px en ese equipo ($\approx$10\,s) y unos 30\,s más con la pasada del balón; en la CPU de un portátil (AMD Ryzen~5 4600H) las dos pasadas cuestan 136\,ms por fotograma ($\approx$100\,s). En esa misma CPU, el pipeline completo (detección y ByteTrack, equipos, cámara, homografía, velocidad y dibujo, con el balón apagado) tardó 228\,s para los 750 fotogramas, de los que unos 22\,s fueron la instalación automática de una dependencia de ByteTrack (\texttt{lap}), y proyectó 10\,145 posiciones. Unos 3,4\,min para 30\,s de video: el sistema no funciona en tiempo real. La Fig.~\ref{fig:frame} muestra un fotograma anotado.
+
+% Figura: cuadro del video 04_E9 (sin el recuadro de posesión).
+\begin{figure}[!t]
+\centering
+\includegraphics[width=\columnwidth]{figuras/fotograma_showcase_dfl.jpg}
+\caption{Fotograma del video de demostración (clip continuo DFL, balón desactivado): identificador de ByteTrack, elipse con el color del equipo asignado por K-Means y etiqueta de velocidad y distancia de cada jugador; arriba a la izquierda, el movimiento de cámara estimado.}
+\label{fig:frame}
+\end{figure}
+
+Cada etiqueta ``$v$\,km/h, $d$\,m'' indica la velocidad media en una ventana de 15 fotogramas y la distancia acumulada por ese identificador desde el inicio del clip, ambas en el parche métrico definido por $H$. No son telemetría de estadio, sino estimaciones ópticas bajo homografía fija. Además, dependen de la corrección de cámara, que no se acumula (Sec.~\ref{sec:limitaciones}): a los 4,4\,s, con la cámara girando, las etiquetas van de 11 a 29\,km/h y un jugador que camina marca 27\,km/h; a los 8\,s, con la cámara quieta, van de 4 a 14\,km/h (Fig.~\ref{fig:camara}).
+
+\begin{figure*}[!t]
+\centering
+\begin{tabular}{@{}c@{\hspace{2mm}}c@{}}
+\includegraphics[width=0.49\textwidth]{figuras/camara_4s.jpg} &
+\includegraphics[width=0.49\textwidth]{figuras/camara_8s.jpg} \\
+\footnotesize (a) 4,4\,s: la cámara gira & \footnotesize (b) 8\,s: la cámara está quieta
+\end{tabular}
+\caption{Etiquetas de velocidad en dos fotogramas del video de demostración (clip continuo DFL). (a)~A los 4,4\,s la cámara gira: el estimador marca un movimiento de 11,12\,px en $x$ y 3,26\,px en $y$ (arriba a la izquierda), y las etiquetas van de 11 a 29\,km/h; el jugador~1, que camina, marca 27\,km/h. (b)~A los 8\,s la cámara está quieta (0,00\,px) y las etiquetas marcan entre 4 y 14\,km/h. Como la corrección de cámara no se acumula, el giro se suma a la velocidad de los jugadores.}
+\label{fig:camara}
+\end{figure*}
+
+\subsection{Generalización cualitativa}
+En el video de la Copa Mundial 2022, con uniformes contrastados, la separación por equipos se mantiene usable a simple vista. Allí la homografía es aproximada, por lo que las magnitudes cinemáticas se leen solo como relativas. En el clip de SoccerNet, los puntos de la homografía se marcaron a ojo sobre un parche aproximado de $50\times40$\,m y la revisión fue solo visual, sin tabla de resultados; en su registro, la posesión quedó asignada al 100\,\% a un solo equipo aunque hubo pases al otro. Esto no altera las métricas de la Tabla~\ref{tab:map} ni rehabilita la posesión.
+
+% =====================================================================
+\section{Limitaciones}
+\label{sec:limitaciones}
+
+\begin{enumerate}[leftmargin=*,itemsep=2pt]
+  \item \textbf{Balón.} Su recall bajo impide medir la posesión y los eventos centrados en el balón con rigor; con umbral bajo, el 42\,\% de los balones marcados están mal ubicados.
+  \item \textbf{Identidad temporal.} Un cambio de ID segmenta a una misma persona en varias trayectorias y reinicia su distancia acumulada; un intercambio de ID, como el de los 11,6\,s del video de demostración, además cambia el equipo mostrado. No se calcularon métricas MOT estándar (MOTA, IDF1, HOTA) por falta de anotaciones de seguimiento.
+  \item \textbf{Geometría.} $H$ es la homografía fija del tutorial y es válida para un encuadre; cambios de cámara o de zoom requieren recalibrar. Fuera del parche calibrado no hay metros ni velocidad.
+  \item \textbf{Movimiento de cámara.} La compensación solo modela traslación, no zoom ni rotación, y busca esquinas en dos bandas fijas (columnas 0--20 y 900--1\,050\,px) calibradas por el tutorial para 1\,920\,px de ancho. Además, no se acumula: a cada posición se le resta solo el movimiento del último fotograma, de modo que en los giros el desplazamiento de la cámara se suma a la velocidad. En el video de demostración, a los 4,4\,s, la cámara gira y un jugador que camina marca 27\,km/h; la Fig.~\ref{fig:camara} compara un fotograma con la cámara girando y otro con la cámara quieta.
+  \item \textbf{Identidad nominal.} No se resuelven dorsales ni nombres de forma automática en plano táctico amplio.
+  \item \textbf{Evaluación.} Los conjuntos de validación (38) y prueba (13) son pequeños, y la partición oficial por imagen hace que compartan clips con el entrenamiento. La evaluación por partido (Sec.~\ref{sec:sinfuga}) mostró que esa fuga infla las cifras de árbitros y porteros, pero cada modelo se entrenó con una sola semilla, la prueba limpia tiene solo 15 imágenes y el modelo reentrenado tuvo un 25\,\% menos de datos. Existe además un desplazamiento de dominio respecto a los videos de demostración, que solo se evaluaron a simple vista.
+  \item \textbf{Tiempo de cómputo.} Los $\approx$28,5\,s del registro del grupo no incluyen la detección. El pipeline completo solo se cronometró en la CPU de un portátil (228\,s para un clip de 30\,s); en el equipo con GPU Apple el tiempo con detección es una estimación.
+\end{enumerate}
+
+% =====================================================================
+\section{Trabajo futuro}
+\label{sec:futuro}
+
+En orden de prioridad: (i)~mejorar el balón con más datos, mayor resolución, inferencia por mosaicos, un detector dedicado o asociación temporal con filtro predictivo; (ii)~solo entonces reintroducir la posesión y los eventos con evaluación cuantitativa; (iii)~añadir OCR de dorsal o re-identificación; (iv)~calibrar automáticamente el campo, con $H$ por segmentos; (v)~acumular la corrección de cámara, o usar un tracker que la incluya como BoT-SORT \parencite{aharon2022botsort}, y comparar trackers con apariencia frente a ByteTrack con métricas HOTA/IDF1 sobre SoccerNet-Tracking \parencite{cioppa2022soccernettracking}; (vi)~repetir la evaluación por partido con varias semillas, más partidos apartados y el mismo volumen de entrenamiento que el modelo del grupo, para separar el efecto de la fuga del de entrenar con menos datos.
+
+% =====================================================================
+\section{Aplicaciones en la industria}
+\label{sec:industria}
+
+La descomposición empleada (detector de dominio, tracker, apariencia de equipo y geometría) es la misma que sostiene muchos productos de analítica óptica.
+
+\textbf{Clubes y preparación física.} La distancia y la velocidad estimadas desde video táctico complementan, sin reemplazarlos, los sensores GPS/LPS cuando no todos los jugadores llevan uno, por ejemplo en entrenamientos o categorías inferiores. Su valor depende de una $H$ estable y de IDs poco fragmentados.
+
+\textbf{Academias y fútbol formativo.} Una cámara fija y un pipeline ligero permiten revisar la ocupación del campo y separar equipos a bajo costo. Aquí importa más la retroalimentación recurrente que la precisión de nivel televisivo.
+
+\textbf{Medios y gráficos en pantalla.} Las trayectorias superpuestas al video y los mapas de calor encajan en resúmenes y análisis de estudio. La industria combina visión con operadores o sensores dedicados al balón precisamente porque, como muestra la Tabla~\ref{tab:map}, el balón es el objeto más frágil.
+
+\textbf{Proveedores de datos y scouting.} Las empresas de seguimiento óptico venden trayectorias y eventos a ligas, medios y analistas. Su ventaja está en la calibración multicámara, la re-identificación y los pipelines de balón; un sistema monocular con $H$ fija ilustra el núcleo conceptual, pero no la fiabilidad de un dato comercial.
+
+\textbf{Otros deportes.} El esquema se transfiere a baloncesto, hockey o rugby cambiando el conjunto de datos y la geometría del terreno. Las lecciones (medir el recall por clase antes de encadenar métricas, no reportar posesión sin balón, no reutilizar $H$) son igualmente aplicables.
+
+% =====================================================================
+\section{Conclusiones}
+\label{sec:conclusiones}
+
+Las personas, sí; el balón, todavía no. Un detector YOLO11n ajustado con 612 imágenes (204 fotogramas distintos) basta para detectar personas incluso en partidos que no vio: en la prueba sin fuga, el AP50 de persona es 0,96, frente a 0,75 del modelo de COCO sin ajustar (+0,21 [0,16 a 0,25]), y el de jugador, 0,95. Distinguir porteros y árbitros es más frágil: la partición oficial por imagen daba 0,95 y 0,92, y en partidos no vistos bajan a 0,71 y 0,64. Sobre esa base, ByteTrack, K-Means y una homografía fija producen trayectorias, equipos y magnitudes de movimiento interpretables en un clip continuo. El balón, con recall de 0,20, es el cuello de botella: evaluar cada módulo por separado permitió detectarlo a tiempo y excluir la posesión en lugar de reportar porcentajes sin sustento. La continuidad del video resultó tan determinante como el modelo, pues pasar de un montaje a un clip continuo redujo los identificadores únicos de $\approx$1\,071 a 58.
+
+Estas conclusiones tienen tres límites: la evaluación sin fuga tiene una sola semilla y solo 15 imágenes; las velocidades se inflan en los giros porque la corrección de cámara no se acumula (27\,km/h para un jugador que camina); y los metros dependen de la homografía fija del tutorial, válida para un solo encuadre. El cambio concreto que proponemos es reentrenar el detector a 1\,280\,px, con más ejemplos de balón y manteniendo la partición por partido. La mejora se mediría con el AP50 del balón en la prueba limpia de partidos no vistos, hoy 0,27 [0,07--0,47]: ese intervalo es tan ancho que primero hacen falta más partidos apartados, para que los intervalos \emph{bootstrap} del 95\,\% del modelo nuevo y del actual puedan dejar de traslaparse. Ya en el pipeline, se mediría con la fracción de balones mal ubicados (hoy, 42\,\%) y de fotogramas del clip continuo con balón (hoy, 12\,\%). Solo si esas cifras mejoran tendría sentido reintroducir la posesión.
+
+% =====================================================================
+\printbibliography
+
+\end{document}

@@ -1,5 +1,9 @@
 # Informe de proyecto — football-cv-pipeline
 
+> **Versión anterior (antes del 11-dic).** Las cifras verificadas están en `evaluation/EVALUACION_LOCAL.md` y el
+> informe final en `docs/overleaf/`. Aquí siguen frases que ya no valen: por ejemplo, que el sistema «descuenta» el
+> movimiento de cámara (solo resta el del cuadro actual) o que la partición separa por video (es por imagen).
+
 **Audiencia:** compañeros de grupo  
 **Fecha:** 2026-11-26  
 **Repo:** [github.com/quinnie9/football-cv-pipeline](https://github.com/quinnie9/football-cv-pipeline)  

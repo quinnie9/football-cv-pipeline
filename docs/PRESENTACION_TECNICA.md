@@ -1,5 +1,9 @@
 # Estructura de presentación técnica (ante el profesor)
 
+> **Versión anterior (antes del 11-dic).** Las cifras verificadas están en `evaluation/EVALUACION_LOCAL.md` y el
+> informe final en `docs/overleaf/`. Aquí siguen frases que ya no valen: por ejemplo, que el sistema «descuenta» el
+> movimiento de cámara (solo resta el del cuadro actual) o que la partición separa por video (es por imagen).
+
 **Duración sugerida:** 10–12 min + preguntas  
 **Hilo conductor:** “Pipeline híbrido reproducible, con decisión Go/No-go y límites explícitos.”
 
