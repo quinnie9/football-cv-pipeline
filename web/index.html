@@ -152,6 +152,9 @@ tr.all td{font-weight:700}
 /* demo */
 .player{display:grid;grid-template-columns:minmax(0,1.8fr) minmax(0,1fr);gap:clamp(20px,3vw,40px);margin-top:32px;align-items:start}
 .player video{width:100%;height:auto;aspect-ratio:16/9;background:#08130F;border-radius:14px}
+.vids-title{margin-top:56px}
+.vids video{width:100%;height:auto;aspect-ratio:16/9;background:#08130F;border-radius:12px}
+.vids-src{font-size:14px;margin-top:18px}
 .cues{list-style:none;padding:0;margin:0;display:grid;gap:12px}
 .cues li{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:14px 16px}
 .cues b{display:block;font-size:16px}
@@ -219,7 +222,7 @@ footer{padding:22px max(5vw,16px);font-size:14px;background:#08130F;color:var(--
 <nav aria-label="Secciones"><div class="wrap">
 <a class="brand" href="#inicio">Del video al dato</a>
 <div class="links">
-<a href="#problema">Problema</a><a href="#sistema">Sistema</a><a href="#datos">Datos</a><a href="#resultados">Resultados</a><a href="#demo">Demo</a><a href="#limites">Límites</a><a href="#creditos">Créditos</a><a href="#recursos">Recursos</a>
+<a href="#problema">Problema</a><a href="#sistema">Sistema</a><a href="#datos">Datos</a><a href="#resultados">Resultados</a><a href="#demo">Demo</a><a href="#videos">Videos</a><a href="#limites">Límites</a><a href="#creditos">Créditos</a><a href="#recursos">Recursos</a>
 </div>
 <a class="gh" href="https://github.com/quinnie9/football-cv-pipeline">Repositorio</a>
 </div></nav>
@@ -457,6 +460,27 @@ Tu navegador no reproduce video. <a href="assets/demo_04E9_0-11s.mp4">Abre el ar
 <li class="w"><b>Entre 0:02 y 0:06, la cámara gira</b><p>A los 4,4 s, el jugador 1 va caminando y marca 27 km/h. Es el límite de la corrección de cámara.</p><button type="button" class="seek" data-t="4.4">Ver en 0:04</button></li>
 </ul>
 </div>
+<h3 id="videos" class="vids-title">Los videos completos, de 30 segundos</h3>
+<p class="lede soft">El mismo clip continuo de la DFL, completo, en cuatro videos del grupo: cada uno muestra una parte del sistema. Los videos del Mundial 2022 y de SoccerNet no se publican aquí: el primero tiene derechos de autor y el segundo se usa bajo un acuerdo de confidencialidad.</p>
+<div class="two vids">
+<figure>
+<video controls muted playsinline preload="none" poster="assets/sistema_completo_30s.jpg" width="1280" height="720"><source src="assets/sistema_completo_30s.mp4" type="video/mp4">Tu navegador no reproduce video. <a href="assets/sistema_completo_30s.mp4">Abre el archivo MP4</a>.</video>
+<figcaption><b>Sistema completo.</b> El video 04_E9 entero: IDs, equipos, km/h y metros, con el balón apagado. En el giro de cámara del principio las velocidades salen infladas, y más adelante un jugador cambia de ID.</figcaption>
+</figure>
+<figure>
+<video controls muted playsinline preload="none" poster="assets/seguimiento_bytetrack_30s.jpg" width="1280" height="720"><source src="assets/seguimiento_bytetrack_30s.mp4" type="video/mp4">Tu navegador no reproduce video. <a href="assets/seguimiento_bytetrack_30s.mp4">Abre el archivo MP4</a>.</video>
+<figcaption><b>Seguimiento (ByteTrack).</b> Solo detección y seguimiento: cada jugador con su ID, sin equipos ni velocidad.</figcaption>
+</figure>
+<figure>
+<video controls muted playsinline preload="none" poster="assets/equipos_kmeans_30s.jpg" width="1280" height="720"><source src="assets/equipos_kmeans_30s.mp4" type="video/mp4">Tu navegador no reproduce video. <a href="assets/equipos_kmeans_30s.mp4">Abre el archivo MP4</a>.</video>
+<figcaption><b>Equipos (K-Means).</b> Los dos equipos por el color de la camiseta. Cuando un jugador cambia de ID, su color puede fallar un momento.</figcaption>
+</figure>
+<figure>
+<video controls muted playsinline preload="none" poster="assets/posesion_excluida_30s.jpg" width="1280" height="720"><source src="assets/posesion_excluida_30s.mp4" type="video/mp4">Tu navegador no reproduce video. <a href="assets/posesion_excluida_30s.mp4">Abre el archivo MP4</a>.</video>
+<figcaption><b>Posesión (excluida).</b> El módulo que dejamos fuera del resultado: como el balón casi nunca se detecta, el porcentaje se queda congelado durante tramos largos.</figcaption>
+</figure>
+</div>
+<p class="soft vids-src">Clip continuo 08fd33_4 de la DFL – Bundesliga Data Shootout (Kaggle, 2022). Videos sin sonido, reducidos a 1280 × 720.</p>
 </div></section>
 
 <section class="band" id="limites" style="padding-top:0"><div class="wrap">

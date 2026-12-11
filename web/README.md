@@ -8,9 +8,12 @@ Está publicada en https://claude.ai/artifact/CGiS3msudJJD7SBzvKVAzQ.
 - `index.html`: la página completa, con el CSS y un script mínimo (botones «Ver en 0:04», que salta a 4,4 s,
   y «Ver en 0:08»).
   La única dependencia externa es la fuente Oswald de Google Fonts; sin conexión se usa una fuente del sistema.
-- `assets/`: ocho imágenes y el video de la demo, `demo_04E9_0-11s.mp4` (11,5 s, H.264, 10,5 MB). El video
-  **no va en git** (`*.mp4` está en `.gitignore`): hay que subirlo a un release y copiarlo a `assets/` antes
-  de publicar. Es el tramo 0–11,5 s del video 04 (clip DFL `08fd33_4`), recodificado en H.264.
+- `assets/`: doce imágenes y cinco videos: el de la demo, `demo_04E9_0-11s.mp4` (11,5 s, H.264, 10,5 MB),
+  y los cuatro de 30 s de la sección «Videos» (`sistema_completo_30s`, `seguimiento_bytetrack_30s`,
+  `equipos_kmeans_30s` y `posesion_excluida_30s`; 1280 × 720, H.264, unos 6 MB cada uno). Los videos
+  **no van en git** (`*.mp4` está en `.gitignore`): hay que subirlos a un release y copiarlos a `assets/`
+  antes de publicar. Salen del clip DFL `08fd33_4`: la demo es el tramo 0–11,5 s del video 04, y los de 30 s
+  son los videos 04, `tracking_solo`, `equipos_kmeans` y 02, recodificados en H.264.
 
 Para verla basta con abrir `index.html` en el navegador.
 
