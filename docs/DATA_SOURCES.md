@@ -61,10 +61,14 @@ ffmpeg -y -ss 35 -i input_videos/wc2022_probe.mp4 -t 45 \
 ## Caveats
 
 - DFL montage clips are event snippets (`play`), not one continuous take — cuts/jumps are expected.
-- Fine for pipeline bring-up; WC2022 clip is the better continuous broadcast sample for demos.
+- Fine for pipeline bring-up. The WC2022 clip was a better continuous broadcast sample for local tests, but it
+  cannot be published (see the note above): public demos use DFL only.
 - Videos are **gitignored**; keep them local only.
 
 ## Tutorial attribution
 
-Architecture inspired by public football-analysis tutorials (YOLO + OpenCV).  
-Weights and field calibration in this repo are project-specific.
+Based on Abdullah Tarek's tutorial, [football_analysis](https://github.com/abdullahtarek/football_analysis):
+the modular architecture, the continuous clip `08fd33_4`, the default homography for that clip (4 points of a
+pitch patch), the camera-motion mask and the 70 px possession rule come from there.
+The fine-tuned YOLO11n weights, the evaluation (`evaluation/`) and the WC2022/SoccerNet calibrations are
+project-specific.
