@@ -1,0 +1,52 @@
+{
+ "valid": {
+  "imagenes": 38,
+  "con_balon": 35,
+  "normal": {
+   "cajas": 13,
+   "aciertos_centro": 11,
+   "falsos_centro": 2,
+   "balones_encontrados": 11
+  },
+  "dedicada_todas": {
+   "cajas": 42,
+   "aciertos_centro": 20,
+   "falsos_centro": 22,
+   "balones_encontrados": 16
+  },
+  "dedicada_top1": {
+   "acierta": 15,
+   "acierta_iou50": 13,
+   "caja_equivocada": 8,
+   "sin_caja_con_balon": 12,
+   "caja_sin_balon": 0,
+   "nada_sin_balon": 3
+  }
+ },
+ "test": {
+  "imagenes": 13,
+  "con_balon": 11,
+  "normal": {
+   "cajas": 4,
+   "aciertos_centro": 3,
+   "falsos_centro": 1,
+   "balones_encontrados": 3
+  },
+  "dedicada_todas": {
+   "cajas": 16,
+   "aciertos_centro": 4,
+   "falsos_centro": 12,
+   "balones_encontrados": 4
+  },
+  "dedicada_top1": {
+   "acierta": 3,
+   "acierta_iou50": 3,
+   "caja_equivocada": 4,
+   "sin_caja_con_balon": 4,
+   "caja_sin_balon": 1,
+   "nada_sin_balon": 1
+  }
+ },
+ "criterio": "acierto si el centro predicho queda a <= 20 px del centro de un balón real",
+ "falsos_dedicada_total": 34
+}

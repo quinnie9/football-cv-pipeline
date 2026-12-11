@@ -1,0 +1,55 @@
+{
+ "conteos": {
+  "train": {
+   "imagenes": 612,
+   "ball": 519,
+   "goalkeeper": 435,
+   "player": 12228,
+   "referee": 1401
+  },
+  "valid": {
+   "imagenes": 38,
+   "ball": 35,
+   "goalkeeper": 27,
+   "player": 754,
+   "referee": 89
+  },
+  "test": {
+   "imagenes": 13,
+   "ball": 11,
+   "goalkeeper": 11,
+   "player": 259,
+   "referee": 29
+  }
+ },
+ "coincide_con_auditoria": true,
+ "clips": {
+  "valid": {
+   "cuadros": 38,
+   "clips": 24,
+   "clips_tambien_en_train": 24,
+   "cuadros_identicos_en_train": 0,
+   "con_cuadro_vecino_en_train": 25
+  },
+  "test": {
+   "cuadros": 13,
+   "clips": 12,
+   "clips_tambien_en_train": 12,
+   "cuadros_identicos_en_train": 0,
+   "con_cuadro_vecino_en_train": 9
+  },
+  "train": {
+   "imagenes": 612,
+   "cuadros_distintos": 204,
+   "clips": 54
+  }
+ },
+ "clip_demo_08fd33_4_en_dataset": false,
+ "clips_08fd33_en_dataset": [
+  "08fd33_0",
+  "08fd33_3",
+  "08fd33_6",
+  "08fd33_9"
+ ],
+ "version_dataset": "football-players-detection - v1 2022-12-05 11:49pm"
+}

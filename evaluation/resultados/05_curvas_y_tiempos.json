@@ -1,0 +1,32 @@
+{
+ "configuracion_entrenamiento": {
+  "model": "yolo11n.pt",
+  "data": "configs/data.yaml",
+  "epochs": 50,
+  "patience": 20,
+  "batch": 16,
+  "imgsz": 640,
+  "device": "mps",
+  "seed": 42,
+  "deterministic": true,
+  "optimizer": "AdamW",
+  "lr0": 0.00125,
+  "close_mosaic": 10,
+  "mosaic": 1.0,
+  "fliplr": 0.5,
+  "fecha": "2026-11-26T11:38:35.392380-05:00",
+  "ultralytics": "8.4.219",
+  "commit": "e9385bb",
+  "mejor_epoca": 45,
+  "tiempo_total_min": 17.9
+ },
+ "tiempos_cpu": {
+  "normal_640_conf020": 41.3,
+  "balon_1280_conf002": 95.1,
+  "cpu": "AMD Ryzen 5 4600H with Radeon Graphics",
+  "imagen": "1920x1080",
+  "ms_por_cuadro_ambas_pasadas": 136.4,
+  "segundos_estimados_750_cuadros": 102.3,
+  "nota": "Solo detección (sin ByteTrack, equipos, cámara ni dibujo). No es el Mac del grupo."
+ }
+}

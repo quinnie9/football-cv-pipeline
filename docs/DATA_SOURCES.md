@@ -11,6 +11,11 @@
 | SoccerNet half | [SoccerNet Raw HQ](https://huggingface.co/datasets/SoccerNet/SoccerNet_raw_HQ) branch `videos-720p` — Dortmund–Frankfurt 2015-04-25 `1_720p.mkv` | **NDA / research only** — do not redistribute | `data/SoccerNet/.../1_720p.mkv` | ~1.1 GB, 1280×720 @ 25 fps, 45 min |
 | SoccerNet sample | ffmpeg cut @ 20:00, 45 s from that half | same NDA | `input_videos/sample_soccernet.mp4` | Continuous tactical clip for pipeline |
 
+> **Redistribución (11-dic).** «Do not redistribute» vale también para los releases y la página web, no solo
+> para git. Los videos anotados del Mundial 2022 (tracking y showcase) siguen en los releases `demo-v1` y
+> `demo-v2` y en la página de Vercel: hay que retirarlos. De SoccerNet no se publica nada. Para mostrar, usar
+> solo el material DFL.
+
 ## How the video was prepared (HU-0.3)
 
 1. Downloaded DFL `play` clips for match `3c993bd2` from  
@@ -56,10 +61,14 @@ ffmpeg -y -ss 35 -i input_videos/wc2022_probe.mp4 -t 45 \
 ## Caveats
 
 - DFL montage clips are event snippets (`play`), not one continuous take — cuts/jumps are expected.
-- Fine for pipeline bring-up; WC2022 clip is the better continuous broadcast sample for demos.
+- Fine for pipeline bring-up. The WC2022 clip was a better continuous broadcast sample for local tests, but it
+  cannot be published (see the note above): public demos use DFL only.
 - Videos are **gitignored**; keep them local only.
 
 ## Tutorial attribution
 
-Architecture inspired by public football-analysis tutorials (YOLO + OpenCV).  
-Weights and field calibration in this repo are project-specific.
+Based on Abdullah Tarek's tutorial, [football_analysis](https://github.com/abdullahtarek/football_analysis):
+the modular architecture, the continuous clip `08fd33_4`, the default homography for that clip (4 points of a
+pitch patch), the camera-motion mask and the 70 px possession rule come from there.
+The fine-tuned YOLO11n weights, the evaluation (`evaluation/`) and the WC2022/SoccerNet calibrations are
+project-specific.

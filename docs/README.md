@@ -13,11 +13,11 @@
 
 | Documento | Formato | Contenido |
 |-----------|---------|-----------|
-| [overleaf/main.tex](overleaf/main.tex) | IEEE | Metodología, resultados, limitaciones, aplicaciones |
-| [overleaf/lab.tex](overleaf/lab.tex) | Artículo | Guía de laboratorio (herramientas, datos, protocolo) |
-| [overleaf/README.md](overleaf/README.md) | — | Cómo subir los ZIP a Overleaf |
-| [INFORME_GRUPO.md](INFORME_GRUPO.md) | Markdown | Informe interno de grupo |
-| [PRESENTACION_TECNICA.md](PRESENTACION_TECNICA.md) | Markdown | Guion ante el profesor |
+| [Trabajo_final_G9.pdf](Trabajo_final_G9.pdf) | PDF (LaTeX, APA 7) | Documento final: estado del arte, metodología, resultados (con la evaluación sin fuga), limitaciones, relación con el curso y guía de ejecución (apéndice) |
+| [Presentacion_Grupo_9.pdf](Presentacion_Grupo_9.pdf) | PDF | Diapositivas de la exposición (15; la 14 y la 15 son anexos para preguntas) |
+| [../evaluation/EVALUACION_LOCAL.md](../evaluation/EVALUACION_LOCAL.md) | Markdown | Evaluación reproducible del detector |
+| [INFORME_GRUPO.md](INFORME_GRUPO.md) | Markdown | Informe interno de grupo (versión anterior) |
+| [PRESENTACION_TECNICA.md](PRESENTACION_TECNICA.md) | Markdown | Guion técnico (versión anterior) |
 
 ## Bitácoras de experimento
 

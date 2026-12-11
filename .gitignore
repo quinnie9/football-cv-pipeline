@@ -61,3 +61,6 @@ third_party/
 !data/README.md
 !data/lineups/
 !data/lineups/**
+
+# Evaluación: corridas, yaml y particiones locales (se regeneran con evaluation/scripts)
+evaluation/_trabajo/

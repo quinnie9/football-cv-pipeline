@@ -1,0 +1,590 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Del video al dato · Análisis de video de fútbol · Grupo 9</title>
+<meta name="claude:search" content="Página de un proyecto universitario de deep learning que convierte video de fútbol en datos: detección de jugadores y balón con YOLO11n ajustado, seguimiento, equipos por color, cámara y velocidad. Se recorre como una página larga con video de la demo, gráficas de métricas, límites y créditos, sobre fondo verde de cancha. Es la web del proyecto o informe visual del pipeline.">
+<meta name="description" content="Proyecto de Deep Learning del Grupo 9 (Universidad Nacional de Colombia): YOLO11n ajustado, ByteTrack, K-Means, flujo óptico y homografía sobre video de fútbol. Cifras verificadas y límites.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Oswald:wght@500;600&display=swap">
+<style>
+/* Paleta: verde de cancha, tiza, lima para lo que funciona y naranja para el balón (el cuello de botella). */
+:root{
+  --pitch:#0E2A20;--pitch2:#143528;--pitchline:#2A4438;
+  --chalk:#F4F2EA;--panel:#EBE8DD;--line:#D6D2C4;
+  --ink:#10201B;--soft:#4B5A55;--softdark:#A9BDB5;
+  --lime:#C8F169;--limeInk:#3F6B0E;
+  --ball:#FF8A3D;--ballInk:#A8440A;
+  --gray:#9AA59F;
+  --head:'Oswald','Bahnschrift SemiCondensed','Arial Narrow',Arial,sans-serif;
+}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:64px;scroll-behavior:smooth}
+body{margin:0;background:var(--chalk);color:var(--ink);font:16.5px/1.6 system-ui,'Segoe UI',Roboto,Arial,sans-serif;overflow-x:hidden}
+img,video{max-width:100%;height:auto;display:block}
+a{color:inherit}
+h1,h2,h3{font-family:var(--head);font-weight:600;line-height:1.08;margin:0;text-wrap:balance}
+h2{font-size:clamp(30px,4vw,48px)}
+h3{font-size:21px;font-weight:500}
+p{margin:0}
+.wrap{max-width:1200px;margin:0 auto}
+.band{padding:clamp(40px,6vw,84px) max(5vw,16px)}
+.green{background:var(--pitch);color:var(--chalk)}
+.soft{color:var(--soft)}
+.green .soft{color:var(--softdark)}
+.lede{font-size:18px;max-width:68ch;margin-top:14px}
+.eyebrow{font-size:14px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--limeInk)}
+.green .eyebrow{color:var(--lime)}
+.skip{position:absolute;left:-999px;top:0;background:var(--lime);color:var(--pitch);padding:8px 12px;z-index:20}
+.skip:focus{left:8px}
+:focus-visible{outline:3px solid var(--limeInk);outline-offset:3px}
+.green :focus-visible{outline-color:var(--lime)}
+
+/* navegación */
+nav{position:sticky;top:0;z-index:10;background:var(--pitch);color:var(--chalk);border-bottom:1px solid var(--pitchline)}
+nav .wrap{display:flex;align-items:center;gap:18px;padding:10px max(5vw,16px)}
+nav .brand{font-family:var(--head);font-size:20px;font-weight:600;text-decoration:none;white-space:nowrap;flex-shrink:0}
+nav .links{display:flex;gap:16px;margin-left:auto;overflow-x:auto;scrollbar-width:none}
+nav .links::-webkit-scrollbar{display:none}
+nav .links a{text-decoration:none;font-size:15px;color:#C9D6D0;padding:8px 0;white-space:nowrap;flex-shrink:0}
+nav .links a:hover{color:var(--lime)}
+.gh{font-size:14px;font-weight:600;border:1px solid #3B5A4C;border-radius:8px;padding:7px 12px;text-decoration:none;white-space:nowrap;flex-shrink:0}
+.gh:hover{border-color:var(--lime)}
+
+/* portada */
+.hero-top{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:clamp(24px,4vw,60px);align-items:end}
+.hero h1{font-size:clamp(46px,7vw,88px);margin-top:10px}
+.hero .lede{color:#C9D6D0}
+.figs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:1px;background:var(--pitchline);border:1px solid var(--pitchline);border-radius:12px;overflow:hidden}
+.fg{background:var(--pitch);padding:16px 18px}
+.fg b{display:block;font-family:var(--head);font-size:clamp(30px,3.6vw,44px);font-weight:600;line-height:1;white-space:nowrap}
+.fg span{display:block;font-size:14px;color:var(--softdark);margin-top:6px}
+.fg.ok b{color:var(--lime)}.fg.bad b{color:var(--ball)}
+.frame{margin:clamp(28px,4vw,44px) 0 0}
+.frame img{width:100%;border-radius:14px;border:1px solid var(--pitchline)}
+.frame figcaption{font-size:14px;color:var(--softdark);margin-top:10px;max-width:90ch}
+.notice{margin-top:22px;border-left:3px solid var(--lime);padding:10px 14px;background:var(--pitch2);font-size:15px;color:#DCE5E0;max-width:90ch}
+
+/* tarjetas y rejillas */
+.grid4{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:18px;margin-top:30px}
+.grid3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:18px;margin-top:30px}
+.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:clamp(22px,4vw,56px);margin-top:32px;align-items:start}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:20px 22px}
+.green .card{background:var(--pitch2);border-color:var(--pitchline)}
+.card h3{margin-bottom:8px}
+.card .n{font-family:var(--head);font-size:34px;line-height:1;color:var(--limeInk);display:block;margin-bottom:10px}
+.card .n.b{color:var(--ballInk)}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:clamp(18px,2.6vw,28px)}
+.green .panel{background:var(--pitch2);border-color:var(--pitchline)}
+.panel h3{margin-bottom:16px}
+.note{font-size:14px;margin-top:14px}
+figure{margin:0}
+figcaption{font-size:14px;color:var(--soft);margin-top:10px}
+.green figcaption{color:var(--softdark)}
+.fig-img{border-radius:12px;border:1px solid var(--line);width:100%;background:#fff}
+.green .fig-img{border-color:var(--pitchline)}
+
+/* problema: imagen del balón */
+.ballfig{display:grid;grid-template-columns:minmax(0,2.2fr) minmax(0,1fr);gap:14px;margin-top:32px;align-items:start}
+.ballfig img{border-radius:12px;border:1px solid var(--line);width:100%}
+.ballfig .zoom img{image-rendering:pixelated}
+
+/* sistema */
+.route{list-style:none;padding:0;margin:32px 0 0;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:18px;counter-reset:st}
+.route li{background:var(--pitch2);border:1px solid var(--pitchline);border-radius:14px;padding:20px 22px;position:relative}
+.route li.dl{border-color:var(--lime);box-shadow:inset 0 0 0 1px var(--lime)}
+.route .num{font-family:var(--head);font-size:15px;color:var(--softdark);letter-spacing:.04em}
+.route h3{font-size:24px;font-weight:600;margin:4px 0 8px}
+.route p{font-size:15.5px;color:#DCE5E0}
+.tag{display:inline-block;font-size:12.5px;font-weight:700;background:var(--lime);color:var(--pitch);padding:2px 9px;border-radius:6px;margin-left:8px;vertical-align:middle}
+.tag.gray{background:#2F4A3E;color:#DCE5E0}
+.flowline{margin-top:24px;font-size:15px;color:var(--softdark)}
+.flowline b{color:var(--chalk);font-weight:600}
+
+/* datos */
+dl.kv{margin:0;display:grid;grid-template-columns:max-content minmax(0,1fr);gap:10px 18px}
+dl.kv dt{color:var(--soft);font-size:14.5px;font-weight:600}
+dl.kv dd{margin:0;font-size:15.5px}
+.warn{margin-top:28px;border:2px dashed var(--ballInk);border-radius:14px;padding:18px 22px;background:#FBEFE6}
+.warn h3{color:var(--ballInk);margin-bottom:6px}
+.green .warn{background:transparent;border-color:var(--ball)}
+.green .warn h3{color:var(--ball)}
+
+/* barras */
+.bars{display:grid;grid-template-columns:max-content minmax(0,1fr) max-content;gap:10px 14px;align-items:center}
+.bars .lb{font-size:15px}
+.bars .lb small{display:block;font-size:12.5px;color:var(--soft);line-height:1.2}
+.green .bars .lb small{color:var(--softdark)}
+.bars .tr{height:20px;background:rgba(127,140,130,.18);border-radius:4px;overflow:hidden}
+.bars .fl{display:block;height:100%;border-radius:0 4px 4px 0;background:var(--limeInk)}
+.green .bars .fl{background:var(--lime)}
+.bars .fl.b,.green .bars .fl.b{background:var(--ball)}
+.bars .fl.g,.green .bars .fl.g{background:var(--gray)}
+.bars .vl{font-family:var(--head);font-size:18px;font-variant-numeric:tabular-nums;white-space:nowrap;text-align:right}
+.bars .grp{grid-column:1/-1;font-weight:700;font-size:15px;margin-top:6px;border-top:1px solid var(--pitchline);padding-top:10px}
+.bars .grp:first-child{margin-top:0;border-top:0;padding-top:0}
+.legend{display:flex;gap:18px;flex-wrap:wrap;font-size:14px;margin-bottom:14px}
+.legend span{display:inline-flex;align-items:center;gap:6px}
+.legend i{width:14px;height:14px;border-radius:3px;display:inline-block}
+
+/* tablas */
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:15px}
+caption{text-align:left;font-family:var(--head);font-size:19px;font-weight:500;padding-bottom:8px}
+th,td{padding:8px 10px;border-bottom:1px solid var(--pitchline);text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+th:first-child,td:first-child{text-align:left}
+thead th{font-size:13px;color:var(--softdark);font-weight:600}
+tr.ball td{color:var(--ball);font-weight:600}
+tr.all td{font-weight:700}
+
+/* 42 % */
+.bignum{font-family:var(--head);font-size:clamp(72px,10vw,128px);line-height:.9;color:var(--ball);font-weight:600}
+.outcomes{list-style:none;padding:0;margin:16px 0 0;display:grid;gap:8px}
+.outcomes li{display:flex;justify-content:space-between;gap:12px;border-top:1px solid var(--pitchline);padding-top:8px;font-size:15px}
+.outcomes b{font-family:var(--head);font-weight:500;font-size:18px;white-space:nowrap}
+.reads,.green .reads{list-style:none;padding:0;margin:0;display:grid;gap:12px}
+.reads li{border-top:1px solid var(--pitchline);padding-top:10px;font-size:15px}
+.reads li:first-child{border-top:0;padding-top:0}
+.tight th,.tight td:last-child{white-space:normal}
+
+/* demo */
+.player{display:grid;grid-template-columns:minmax(0,1.8fr) minmax(0,1fr);gap:clamp(20px,3vw,40px);margin-top:32px;align-items:start}
+.player video{width:100%;height:auto;aspect-ratio:16/9;background:#08130F;border-radius:14px}
+.vids-title{margin-top:56px}
+.vids video{width:100%;height:auto;aspect-ratio:16/9;background:#08130F;border-radius:12px}
+.vids-src{font-size:14px;margin-top:18px}
+.cues{list-style:none;padding:0;margin:0;display:grid;gap:12px}
+.cues li{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:14px 16px}
+.cues b{display:block;font-size:16px}
+.cues p{font-size:15px;color:var(--soft);margin-top:2px}
+.cues li.w{border-color:var(--ballInk);box-shadow:inset 4px 0 0 var(--ballInk)}
+.seek{margin-top:8px;min-height:40px;border-radius:9px;border:1px solid var(--limeInk);background:none;color:var(--limeInk);font:600 14px system-ui,'Segoe UI',Arial,sans-serif;padding:0 14px;cursor:pointer}
+.seek:hover{background:var(--limeInk);color:var(--chalk)}
+
+/* límites */
+.camcmp{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;margin-top:28px}
+.camcmp img{border-radius:12px;border:1px solid var(--line);width:100%}
+.camcmp .hot figcaption b{color:var(--ballInk)}
+.lims{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px;margin-top:30px}
+.lims .card h3{font-size:22px;font-weight:600}
+.lims .card.dec{border-color:var(--ballInk);box-shadow:inset 4px 0 0 var(--ballInk)}
+.lims .card p+p{margin-top:8px}
+
+/* conclusión */
+.limeband{background:var(--lime);color:var(--pitch)}
+.limeband h2{font-size:clamp(34px,5vw,62px)}
+.limeband .grid3 div{border-top:3px solid var(--pitch);padding-top:12px}
+.limeband h3{font-weight:600;font-size:22px;margin-bottom:6px}
+
+/* créditos y recursos */
+.credit{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:clamp(22px,4vw,56px);margin-top:30px}
+.green ul{padding-left:20px;margin:8px 0 0}
+.green li{margin:6px 0}
+.green a{color:var(--lime)}
+.lic th,.lic td{white-space:normal;text-align:left;vertical-align:top}
+.lic td:first-child{font-weight:600;min-width:11ch}
+.team{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px;margin-top:16px}
+.team div{border-top:2px solid var(--lime);padding-top:8px;font-weight:600}
+.res{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:16px;margin-top:28px}
+.res a{display:block;text-decoration:none;background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:18px 20px}
+.res a:hover{border-color:var(--limeInk)}
+.res b{display:block;font-family:var(--head);font-size:21px;font-weight:500}
+.res .u{display:block;color:var(--limeInk);font-size:14.5px;word-break:break-word;margin-top:2px}
+.res .d{display:block;color:var(--soft);font-size:14.5px;margin-top:6px}
+.refs{font-size:15px;margin-top:12px;padding-left:20px}
+.refs li{margin:6px 0}
+footer{padding:22px max(5vw,16px);font-size:14px;background:#08130F;color:var(--softdark)}
+
+@media(max-width:960px){
+  .hero-top,.two,.player,.credit{grid-template-columns:minmax(0,1fr)}
+  .grid4{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .route{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@media(max-width:640px){
+  body{font-size:16px}
+  .grid4,.grid3,.route,.lims,.camcmp,.ballfig{grid-template-columns:minmax(0,1fr)}
+  .ballfig .zoom{max-width:240px}
+  nav .gh{display:none}
+  nav .wrap{gap:14px}
+  .fg{padding:14px}
+  dl.kv{grid-template-columns:minmax(0,1fr);gap:2px}
+  dl.kv dd{margin-bottom:10px}
+  .bars{gap:8px 10px}
+  .tight th,.tight td{padding:8px 5px;font-size:14px}
+}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
+</style>
+</head>
+<body>
+<a class="skip" href="#problema">Saltar al contenido</a>
+<nav aria-label="Secciones"><div class="wrap">
+<a class="brand" href="#inicio">Del video al dato</a>
+<div class="links">
+<a href="#problema">Problema</a><a href="#sistema">Sistema</a><a href="#datos">Datos</a><a href="#resultados">Resultados</a><a href="#demo">Demo</a><a href="#videos">Videos</a><a href="#limites">Límites</a><a href="#creditos">Créditos</a><a href="#recursos">Recursos</a>
+</div>
+<a class="gh" href="https://github.com/quinnie9/football-cv-pipeline">Repositorio</a>
+</div></nav>
+
+<header class="band green hero" id="inicio"><div class="wrap">
+<div class="hero-top">
+<div>
+<p class="eyebrow">Deep Learning 2026-2 · Universidad Nacional de Colombia · Grupo 9</p>
+<h1>Del video al dato</h1>
+<p class="lede">Un sistema que toma la grabación de un partido de fútbol y estima quién es cada jugador, de qué equipo es, dónde está y cuánto corre. Tiene seis etapas y solo una es deep learning: un detector YOLO11n ajustado con imágenes de fútbol.</p>
+</div>
+<div class="figs" role="list" aria-label="Cifras principales">
+<div class="fg ok" role="listitem"><b>0,97</b><span>AP50 de las personas en validación (0,67 con el modelo de COCO sin ajustar)</span></div>
+<div class="fg bad" role="listitem"><b>0,23</b><span>AP50 del balón en validación (COCO sin ajustar no encontró ninguno)</span></div>
+<div class="fg ok" role="listitem"><b>733 de 754</b><span>jugadores encontrados en validación con umbral 0,2</span></div>
+<div class="fg bad" role="listitem"><b>8 de 35</b><span>balones encontrados con el mismo umbral</span></div>
+</div>
+</div>
+<figure class="frame">
+<img src="assets/poster_demo.jpg" width="1280" height="720" alt="Cuadro en plano general de un partido de la Bundesliga procesado por el sistema: cada jugador tiene un aro en los pies y un número; los aros son blancos o verdes según el equipo y amarillos para los árbitros; junto a los jugadores de la izquierda y del centro aparecen su velocidad en km/h y la distancia recorrida en metros. El balón se ve abajo, junto al jugador 12, sin marcar.">
+<figcaption>Un cuadro del inicio de la demo (clip continuo 08fd33_4 de la Bundesliga). Los números son los IDs de ByteTrack, no los dorsales. Los aros blancos y verdes son los dos equipos que estimó K-Means; los amarillos, los árbitros. Los km/h y los metros solo aparecen dentro de la zona calibrada. El balón (abajo, junto al 12) no se marca porque en la demo su detección está apagada.</figcaption>
+</figure>
+<p class="notice">Versión revisada de la página del proyecto. Las cifras salen de una evaluación repetida el 11 de diciembre de 2026 con el modelo publicado, que reproduce exactamente las del grupo. Advertencia: las métricas oficiales usan una partición por imagen. Medido sin fuga, en partidos que el modelo no vio, las personas y el balón casi no cambian, pero árbitros y porteros bajan (ver <a href="#sin-fuga">Sin fuga</a>).</p>
+</div></header>
+
+<main>
+<section class="band" id="problema"><div class="wrap">
+<p class="eyebrow">1 · El problema</p>
+<h2>Qué hace difícil analizar una transmisión</h2>
+<p class="lede soft">Un club sin GPS para cada jugador solo tiene la grabación del partido. Convertirla en datos (quién es quién, dónde está y cuánto corre) choca con cuatro problemas.</p>
+<div class="grid4">
+<div class="card"><span class="n b">13 × 13 px</span><h3>El balón es diminuto</h3><p class="soft">Es lo que mide en una imagen de prueba de 1920 × 1080. Cuando la red reduce la imagen a 640 px, el balón queda de unos 4 px.</p></div>
+<div class="card"><span class="n">Cámara</span><h3>Gira y hace zoom</h3><p class="soft">Un píxel no siempre equivale a la misma distancia en la cancha, y el movimiento de la cámara se confunde con el de los jugadores.</p></div>
+<div class="card"><span class="n">Oclusiones</span><h3>Jugadores parecidos</h3><p class="soft">Los compañeros visten igual y se tapan entre sí, así que es fácil perder a un jugador o cambiarle la identidad.</p></div>
+<div class="card"><span class="n">Sin etiquetas</span><h3>Evaluación a ojo</h3><p class="soft">Nuestros clips no traen etiquetas de seguimiento: el seguimiento solo se pudo revisar visualmente.</p></div>
+</div>
+<div class="ballfig">
+<figure>
+<img src="assets/balon_40cd38_7_6_frame.jpg" width="1280" height="720" loading="lazy" alt="Imagen de prueba del dataset: plano general de un estadio lleno con los jugadores muy pequeños; un recuadro naranja a la izquierda marca la zona donde está el balón, junto a un jugador de blanco.">
+<figcaption>Imagen de prueba del dataset (clip 40cd38_7). El balón está dentro del recuadro naranja.</figcaption>
+</figure>
+<figure class="zoom">
+<img src="assets/balon_40cd38_7_6_zoom.png" width="480" height="480" loading="lazy" alt="Ampliación del recuadro naranja: un jugador de blanco y, a su lado, el balón, que se ve como una mancha clara y borrosa de pocos píxeles.">
+<figcaption>El mismo recuadro, ampliado 5 veces.</figcaption>
+</figure>
+</div>
+</div></section>
+
+<section class="band green" id="sistema"><div class="wrap">
+<p class="eyebrow">2 · El sistema</p>
+<h2>Seis etapas; solo la detección es deep learning</h2>
+<p class="lede soft">El detector es la única pieza que aprende de imágenes etiquetadas. K-Means es aprendizaje no supervisado; el flujo óptico y la homografía son visión por computador clásica, sin entrenamiento.</p>
+<ol class="route">
+<li class="dl"><span class="num">ETAPA 1</span><h3>Detección <span class="tag">Deep learning</span></h3><p>YOLO11n preentrenado en COCO y ajustado a cuatro clases: jugador, portero, árbitro y balón. Umbral de confianza 0,2. Una segunda pasada busca solo el balón a 1280 px y se queda con la caja más probable.</p></li>
+<li><span class="num">ETAPA 2</span><h3>Seguimiento</h3><p>ByteTrack une las cajas de cada cuadro con las trayectorias anteriores (predice el movimiento y compara el solapamiento, IoU) y da un ID a cada jugador. Tiene una segunda ronda para las cajas de baja confianza, que con el umbral 0,2 casi no se usa. Si una pista se pierde, nace un ID nuevo.</p></li>
+<li><span class="num">ETAPA 3</span><h3>Equipos <span class="tag gray">No supervisado</span></h3><p>K-Means con dos grupos sobre el color de la camiseta separa a los dos equipos.</p></li>
+<li><span class="num">ETAPA 4</span><h3>Cámara</h3><p>Flujo óptico de Lucas–Kanade en dos franjas fijas de la imagen (la máscara del tutorial). Estima cuánto se movió la cámara desde el cuadro anterior y lo resta. Ese movimiento no se acumula (ver <a href="#limites">Límites</a>).</p></li>
+<li><span class="num">ETAPA 5</span><h3>Metros</h3><p>Una homografía de 4 puntos, tomados de un parche de la cancha en el tutorial de A. Tarek, pasa el pie de cada jugador de píxeles a metros. Solo vale dentro de ese parche.</p></li>
+<li><span class="num">ETAPA 6</span><h3>Velocidad y distancia</h3><p>Compara posiciones separadas 15 cuadros (0,6 s a 25 cuadros por segundo) y descarta lo que pase de 36 km/h.</p></li>
+</ol>
+<p class="flowline"><b>Video</b> → YOLO11n → ByteTrack → K-Means → flujo óptico → homografía → <b>velocidad y distancia</b></p>
+</div></section>
+
+<section class="band" id="datos"><div class="wrap">
+<p class="eyebrow">3 · Datos y entrenamiento</p>
+<h2>Ajuste fino con 612 imágenes de fútbol</h2>
+<div class="two">
+<div class="panel">
+<h3>Cómo se entrenó</h3>
+<dl class="kv">
+<dt>Dataset</dt><dd>football-players-detection v1 (Roboflow Universe, CC BY 4.0), cuatro clases</dd>
+<dt>Imágenes</dt><dd>663: 612 de entrenamiento, 38 de validación y 13 de prueba</dd>
+<dt>Cuadros distintos</dt><dd>Las 612 de entrenamiento son 204 cuadros distintos de 54 clips, cada uno en 3 versiones aumentadas</dd>
+<dt>Punto de partida</dt><dd><code>yolo11n.pt</code>, preentrenado en COCO (transferencia de aprendizaje)</dd>
+<dt>Configuración</dt><dd>50 épocas (paciencia 20), imágenes de 640 px, lote de 16, AdamW, semilla 42; aumentos de mosaico, volteo horizontal, color (HSV) y escala</dd>
+<dt>Equipo</dt><dd>Mac con GPU de Apple (MPS), 18 minutos; Ultralytics 8.4.219</dd>
+<dt>Modelo elegido</dt><dd>El de la época 45, la de mejor mAP50-95 en validación</dd>
+</dl>
+</div>
+<div class="panel">
+<h3>Cajas por clase en entrenamiento</h3>
+<div class="bars">
+<span class="lb">Jugador</span><span class="tr" aria-hidden="true"><span class="fl" style="width:100%"></span></span><span class="vl">12 228</span>
+<span class="lb">Árbitro</span><span class="tr" aria-hidden="true"><span class="fl" style="width:11.46%"></span></span><span class="vl">1 401</span>
+<span class="lb">Balón</span><span class="tr" aria-hidden="true"><span class="fl b" style="width:4.24%"></span></span><span class="vl">519</span>
+<span class="lb">Portero</span><span class="tr" aria-hidden="true"><span class="fl" style="width:3.56%"></span></span><span class="vl">435</span>
+</div>
+<p class="note soft">Hay unas 24 cajas de jugador por cada caja de balón, y el balón es además el objeto más pequeño de la imagen.</p>
+</div>
+</div>
+<div class="warn">
+<h3>La partición es por imagen, no por video</h3>
+<p>Usamos la partición oficial de Roboflow, que reparte imágenes al azar. Los 24 clips de validación y los 12 de prueba también tienen cuadros en entrenamiento, y 25 de los 38 cuadros de validación tienen en entrenamiento el cuadro vecino del mismo clip. Las métricas miden cuadros nuevos de clips ya vistos, así que <strong>son optimistas</strong>. Lo medimos reentrenando con cuatro partidos apartados (ver <a href="#sin-fuga">Sin fuga</a>): la fuga inflaba sobre todo árbitros y porteros. El clip de la demo (08fd33_4) no está en el dataset, aunque sí otros cuatro clips del mismo grupo 08fd33; sobre él, la evaluación es visual.</p>
+</div>
+<figure style="margin-top:32px">
+<a href="assets/curvas_entrenamiento.png" title="Abrir la imagen en tamaño completo"><img class="fig-img" src="assets/curvas_entrenamiento.png" width="1750" height="672" loading="lazy" alt="Dos gráficas por época, de 1 a 50. Izquierda: las pérdidas box, cls y dfl de entrenamiento y de validación bajan juntas, con una caída fuerte en las primeras épocas. Derecha: en validación, la precisión oscila entre 0,8 y 0,9, el mAP50 y el recall suben hasta cerca de 0,75 y el mAP50-95 hasta cerca de 0,48; una línea punteada marca el modelo elegido en la época 45."></a>
+<figcaption>Pérdidas y métricas por época (historial guardado en el modelo). Las pérdidas de entrenamiento y validación bajan juntas y las métricas se estabilizan hacia la época 30: no se ve sobreajuste. Como el modelo se eligió con la validación, la prueba (13 imágenes) es la única estimación que no participó en ninguna decisión.</figcaption>
+</figure>
+</div></section>
+
+<section class="band green" id="resultados"><div class="wrap">
+<p class="eyebrow">4 · Resultados del detector</p>
+<h2>Las personas, casi todas; el balón, poco</h2>
+<p class="lede soft">Con el modelo publicado (release models-v1) y una copia pública del mismo dataset, las métricas del grupo se reproducen exactas al tercer decimal, en validación y en prueba.</p>
+
+<div class="two">
+<div class="panel">
+<h3>COCO sin ajustar frente al modelo ajustado (AP50, validación)</h3>
+<div class="legend" aria-hidden="true"><span><i style="background:var(--gray)"></i>COCO sin ajustar</span><span><i style="background:var(--lime)"></i>Ajustado</span></div>
+<div class="bars">
+<span class="grp">Personas (jugador + portero + árbitro)</span>
+<span class="lb">COCO</span><span class="tr" aria-hidden="true"><span class="fl g" style="width:67%"></span></span><span class="vl">0,67</span>
+<span class="lb">Ajustado</span><span class="tr" aria-hidden="true"><span class="fl" style="width:97%"></span></span><span class="vl">0,97</span>
+<span class="grp">Balón</span>
+<span class="lb">COCO<small>0 de 35</small></span><span class="tr" aria-hidden="true"><span class="fl g" style="width:0%"></span></span><span class="vl">0,00</span>
+<span class="lb">Ajustado</span><span class="tr" aria-hidden="true"><span class="fl b" style="width:23%"></span></span><span class="vl">0,23</span>
+</div>
+<p class="note soft">Intervalos de confianza del 95 % (bootstrap con 2000 remuestreos): personas 0,63–0,72 con COCO y 0,96–0,98 ajustado; balón ajustado 0,11–0,38. COCO tiene la clase «sports ball», pero no encontró ni un balón. En prueba: personas 0,67 → 0,96 y balón 0 → 0,28 (0,00–0,55). El ajuste fino además distingue jugador, portero y árbitro, cosa que COCO no puede.</p>
+</div>
+<div class="panel">
+<h3>Objetos reales que encuentra con umbral 0,2 (validación)</h3>
+<div class="bars">
+<span class="lb">Jugador<small>733 de 754</small></span><span class="tr" aria-hidden="true"><span class="fl" style="width:97.2%"></span></span><span class="vl">97 %</span>
+<span class="lb">Portero<small>25 de 27</small></span><span class="tr" aria-hidden="true"><span class="fl" style="width:92.6%"></span></span><span class="vl">93 %</span>
+<span class="lb">Árbitro<small>74 de 89</small></span><span class="tr" aria-hidden="true"><span class="fl" style="width:83.1%"></span></span><span class="vl">83 %</span>
+<span class="lb">Balón<small>8 de 35</small></span><span class="tr" aria-hidden="true"><span class="fl b" style="width:22.9%"></span></span><span class="vl">23 %</span>
+</div>
+<p class="note soft">Sale de la matriz de confusión. Jugador, portero y árbitro casi no se confunden entre sí. El balón tampoco se confunde con otra clase: simplemente no se ve (26 de 35 quedan sin detectar). Sobre el fondo aparecen además 70 «jugadores», 28 «árbitros», 4 «porteros» y 5 «balones» sin etiqueta; no se revisaron uno por uno y pueden ser personas fuera del campo. En prueba se repite el patrón: balón 3 de 11, jugador 248 de 259.</p>
+</div>
+</div>
+
+<div class="two">
+<div class="panel scroll">
+<table>
+<caption>Validación (38 imágenes)</caption>
+<thead><tr><th scope="col">Clase</th><th scope="col">P</th><th scope="col">R</th><th scope="col">mAP50</th><th scope="col">mAP50-95</th></tr></thead>
+<tbody>
+<tr><td>Jugador</td><td>0,942</td><td>0,968</td><td>0,976</td><td>0,695</td></tr>
+<tr><td>Portero</td><td>0,885</td><td>0,926</td><td>0,968</td><td>0,675</td></tr>
+<tr><td>Árbitro</td><td>0,828</td><td>0,813</td><td>0,837</td><td>0,491</td></tr>
+<tr class="ball"><td>Balón</td><td>0,820</td><td>0,200</td><td>0,251</td><td>0,066</td></tr>
+<tr class="all"><td>Todas</td><td>0,869</td><td>0,727</td><td>0,758</td><td>0,482</td></tr>
+</tbody>
+</table>
+</div>
+<div class="panel scroll">
+<table>
+<caption>Prueba (13 imágenes)</caption>
+<thead><tr><th scope="col">Clase</th><th scope="col">P</th><th scope="col">R</th><th scope="col">mAP50</th><th scope="col">mAP50-95</th></tr></thead>
+<tbody>
+<tr><td>Jugador</td><td>0,951</td><td>0,950</td><td>0,972</td><td>0,696</td></tr>
+<tr><td>Portero</td><td>0,883</td><td>1,000</td><td>1,000</td><td>0,726</td></tr>
+<tr><td>Árbitro</td><td>0,779</td><td>0,897</td><td>0,837</td><td>0,489</td></tr>
+<tr class="ball"><td>Balón</td><td>0,673</td><td>0,273</td><td>0,255</td><td>0,072</td></tr>
+<tr class="all"><td>Todas</td><td>0,821</td><td>0,780</td><td>0,766</td><td>0,496</td></tr>
+</tbody>
+</table>
+</div>
+</div>
+<p class="note soft">Métricas a 640 px. P = precisión, R = recall. La prueba tiene solo 13 imágenes y 11 balones: sus cifras son orientativas. A 1280 px, el recall del balón sube de 0,20 a 0,30 en validación, pero baja la precisión de las demás clases, porque el modelo se entrenó a 640 px.</p>
+
+<div id="sin-fuga" style="margin-top:48px">
+<h3 style="font-size:26px;font-weight:600">Sin fuga: cuatro partidos que el modelo no vio</h3>
+<p class="soft" style="margin-top:10px;max-width:90ch">Para medir cuánto inflaba la partición por imagen, reentrenamos YOLO11n con la misma configuración, pero apartando cuatro partidos completos (el 25,5 % del entrenamiento; quedan 456 imágenes de 11 partidos). La mejor época se escogió con imágenes de los otros partidos. La prueba limpia son las 15 imágenes oficiales de validación y prueba de los partidos apartados, que no se usaron ni para entrenar ni para escoger el modelo.</p>
+<div class="two">
+<div class="panel scroll">
+<table class="tight">
+<caption>Prueba limpia (15 imágenes): AP50</caption>
+<thead><tr><th scope="col">Clase</th><th scope="col">Grupo<br>(vio esos partidos)</th><th scope="col">Reentrenado<br>(no los vio)</th><th scope="col">Diferencia<br>[IC 95 %]</th></tr></thead>
+<tbody>
+<tr><td>Árbitro</td><td>0,92</td><td>0,64</td><td><strong>−0,28</strong> [−0,46 a −0,13]</td></tr>
+<tr><td>Portero</td><td>0,95</td><td>0,71</td><td><strong>−0,24</strong> [−0,50 a −0,05]</td></tr>
+<tr><td>Jugador</td><td>0,97</td><td>0,95</td><td>−0,02 [−0,04 a 0,00]</td></tr>
+<tr class="ball"><td>Balón</td><td>0,26</td><td>0,27</td><td>+0,01 [−0,20 a 0,20]</td></tr>
+<tr class="all"><td>Persona</td><td>0,97</td><td>0,96</td><td>COCO: 0,75</td></tr>
+</tbody>
+</table>
+<p class="note soft">Intervalos por bootstrap de imágenes (2000 remuestreos), con diferencias pareadas. Frente a COCO sin ajustar, las personas suben 0,21 [0,16 a 0,25] en partidos que el modelo no vio. mAP50 global en la prueba limpia: 0,787 el modelo del grupo y 0,700 el reentrenado.</p>
+</div>
+<div class="panel">
+<h3>Qué cambia</h3>
+<ul class="reads">
+<li><strong>La fuga inflaba árbitros y porteros.</strong> En partidos no vistos caen 0,28 y 0,24, y el intervalo de la diferencia no incluye el cero: no es ruido. Son las clases con menos ejemplos y su uniforme cambia de un partido a otro; la hipótesis, sin probar, es que el modelo había aprendido los uniformes de esos partidos.</li>
+<li><strong>Las personas se mantienen:</strong> 0,96 frente a 0,75 de COCO. La ganancia del ajuste fino se mantiene en partidos que el modelo no vio.</li>
+<li><strong>El balón sigue igual de bajo</strong> (0,27 frente a 0,26): su problema no es la fuga, sino el tamaño y el desbalance.</li>
+<li><strong>Límites:</strong> una sola semilla, solo 15 imágenes (intervalos anchos) y un 25 % menos de datos para el reentrenado, así que parte de la caída puede deberse a eso y no solo a la fuga.</li>
+</ul>
+</div>
+</div>
+<figure style="margin-top:28px">
+<a href="assets/particion_por_partido.png" title="Abrir la imagen en tamaño completo"><img class="fig-img" src="assets/particion_por_partido.png" width="1981" height="771" loading="lazy" alt="Dos gráficas de barras de AP50 con intervalos de confianza. Izquierda, prueba limpia de 15 imágenes de 4 partidos apartados, modelo del grupo frente al reentrenado: balón 0,26 y 0,27; portero 0,95 y 0,71; jugador 0,97 y 0,95; árbitro 0,92 y 0,64. Derecha, prueba ampliada de 67 imágenes, COCO sin ajustar frente al reentrenado: persona 0,70 y 0,97; balón 0,00 y 0,29."></a>
+<figcaption>AP50 sin fuga, con intervalos de confianza del 95 %. (a) Prueba limpia: el modelo del grupo, que vio esos partidos, frente al reentrenado, que no los vio; caen árbitro y portero. (b) Prueba ampliada (la limpia más un ejemplar de cada cuadro de entrenamiento de esos partidos, 67 imágenes): el reentrenado frente a COCO sin ajustar, en personas (0,70 → 0,97) y balón (0 → 0,29).</figcaption>
+</figure>
+</div>
+
+<div class="two" style="align-items:end">
+<div>
+<h3 style="font-size:26px;font-weight:600">El balón tal como lo usa el sistema</h3>
+<p class="soft" style="margin-top:10px">La pasada dedicada busca el balón a 1280 px con confianza mínima 0,02 y se queda con la caja más probable. Repetimos esa lógica en las 51 imágenes de validación y prueba; cuenta como acierto si el centro cae a menos de 20 px del balón real.</p>
+<p class="bignum" style="margin-top:18px">42 %</p>
+<p>de los balones que dibujaría están en un sitio equivocado: 13 de 31.</p>
+</div>
+<div>
+<ul class="outcomes">
+<li><span>Hay balón y lo marca bien</span><b>18 de 46 (39 %)</b></li>
+<li><span>Hay balón y marca otra cosa</span><b>12 de 46 (26 %)</b></li>
+<li><span>Hay balón y no marca nada</span><b>16 de 46 (35 %)</b></li>
+<li><span>No hay balón y marca algo</span><b>1 de 5</b></li>
+</ul>
+<p class="note soft">La pasada normal (640 px, umbral 0,2) casi no se equivoca (3 cajas falsas de 17), pero encuentra solo 14 de los 46 balones. Bajar el umbral cambia falsos negativos por falsos positivos: ninguna de las dos pasadas da un balón fiable.</p>
+</div>
+</div>
+<figure style="margin-top:28px">
+<a href="assets/falsos_balon.jpg" title="Abrir la imagen en tamaño completo"><img class="fig-img" src="assets/falsos_balon.jpg" width="1440" height="480" loading="lazy" alt="Doce recortes de césped, cada uno con un círculo rojo donde el detector creyó ver un balón y su confianza, de 0,64 a 0,06. En la mayoría el círculo rodea una mancha blanca del césped; en otros, el botín o el cuerpo de un jugador."></a>
+<figcaption>Los 12 falsos balones de mayor confianza de la pasada dedicada. A simple vista, la mayoría son manchas blancas del césped (marcas de cal); otros, botines o partes del cuerpo de un jugador.</figcaption>
+</figure>
+</div></section>
+
+<section class="band" id="demo"><div class="wrap">
+<p class="eyebrow">5 · Demo</p>
+<h2>11 segundos de la Bundesliga</h2>
+<p class="lede soft">La salida del sistema sobre el clip continuo 08fd33_4 de la DFL (el del tutorial), que no está en el dataset de entrenamiento. Es el tramo 0:00–0:11,5 del video 04_E9 del repositorio, con el balón apagado. Ese video se generó con una versión anterior del código y con las pistas y el movimiento de cámara ya calculados.</p>
+<div class="player">
+<figure>
+<video id="demo-video" controls muted playsinline preload="none" poster="assets/poster_demo.jpg" width="1920" height="1080" aria-describedby="demo-cap">
+<source src="assets/demo_04E9_0-11s.mp4" type="video/mp4">
+Tu navegador no reproduce video. <a href="assets/demo_04E9_0-11s.mp4">Abre el archivo MP4</a>.
+</video>
+<figcaption id="demo-cap">Video sin sonido, 11,5 s, 1920 × 1080. Fuente del clip: DFL – Bundesliga Data Shootout (Kaggle, 2022).</figcaption>
+</figure>
+<ul class="cues">
+<li><b>Números</b><p>El ID que asigna ByteTrack, no el dorsal. Los de tres cifras, como el 106 o el 117, no cuentan personas: cada pista nueva sube el contador.</p><button type="button" class="seek" data-t="8">Ver en 0:08</button></li>
+<li><b>Color del aro</b><p>Blancos y verdes: los dos equipos que estimó K-Means. Amarillos: los árbitros.</p></li>
+<li><b>km/h y metros</b><p>Solo dentro de la zona calibrada; los jugadores de fuera no tienen velocidad.</p></li>
+<li class="w"><b>Entre 0:02 y 0:06, la cámara gira</b><p>A los 4,4 s, el jugador 1 va caminando y marca 27 km/h. Es el límite de la corrección de cámara.</p><button type="button" class="seek" data-t="4.4">Ver en 0:04</button></li>
+</ul>
+</div>
+<h3 id="videos" class="vids-title">Los videos completos, de 30 segundos</h3>
+<p class="lede soft">El mismo clip continuo de la DFL, completo, en cuatro videos del grupo: cada uno muestra una parte del sistema. Los videos del Mundial 2022 y de SoccerNet no se publican aquí: el primero tiene derechos de autor y el segundo se usa bajo un acuerdo de confidencialidad.</p>
+<div class="two vids">
+<figure>
+<video controls muted playsinline preload="none" poster="assets/sistema_completo_30s.jpg" width="1280" height="720"><source src="assets/sistema_completo_30s.mp4" type="video/mp4">Tu navegador no reproduce video. <a href="assets/sistema_completo_30s.mp4">Abre el archivo MP4</a>.</video>
+<figcaption><b>Sistema completo.</b> El video 04_E9 entero: IDs, equipos, km/h y metros, con el balón apagado. En el giro de cámara del principio las velocidades salen infladas, y más adelante un jugador cambia de ID.</figcaption>
+</figure>
+<figure>
+<video controls muted playsinline preload="none" poster="assets/seguimiento_bytetrack_30s.jpg" width="1280" height="720"><source src="assets/seguimiento_bytetrack_30s.mp4" type="video/mp4">Tu navegador no reproduce video. <a href="assets/seguimiento_bytetrack_30s.mp4">Abre el archivo MP4</a>.</video>
+<figcaption><b>Seguimiento (ByteTrack).</b> Solo detección y seguimiento: cada jugador con su ID, sin equipos ni velocidad.</figcaption>
+</figure>
+<figure>
+<video controls muted playsinline preload="none" poster="assets/equipos_kmeans_30s.jpg" width="1280" height="720"><source src="assets/equipos_kmeans_30s.mp4" type="video/mp4">Tu navegador no reproduce video. <a href="assets/equipos_kmeans_30s.mp4">Abre el archivo MP4</a>.</video>
+<figcaption><b>Equipos (K-Means).</b> Los dos equipos por el color de la camiseta. Cuando un jugador cambia de ID, su color puede fallar un momento.</figcaption>
+</figure>
+<figure>
+<video controls muted playsinline preload="none" poster="assets/posesion_excluida_30s.jpg" width="1280" height="720"><source src="assets/posesion_excluida_30s.mp4" type="video/mp4">Tu navegador no reproduce video. <a href="assets/posesion_excluida_30s.mp4">Abre el archivo MP4</a>.</video>
+<figcaption><b>Posesión (excluida).</b> El módulo que dejamos fuera del resultado: como el balón casi nunca se detecta, el porcentaje se queda congelado durante tramos largos.</figcaption>
+</figure>
+</div>
+<p class="soft vids-src">Clip continuo 08fd33_4 de la DFL – Bundesliga Data Shootout (Kaggle, 2022). Videos sin sonido, reducidos a 1280 × 720.</p>
+</div></section>
+
+<section class="band" id="limites" style="padding-top:0"><div class="wrap">
+<p class="eyebrow">6 · Decisiones y límites</p>
+<h2>Lo que decidimos y lo que falta</h2>
+<div class="camcmp">
+<figure class="hot">
+<img src="assets/camara_4s.jpg" width="1280" height="720" loading="lazy" alt="Cuadro de la demo a los 4,4 segundos, con la cámara girando: el contador de movimiento de cámara marca X 11,12 e Y 3,26, y las etiquetas muestran velocidades de 11 a 29 km/h, por ejemplo 27 km/h junto al jugador 1 y 29 km/h junto al jugador 6.">
+<figcaption><b>0:04,4 · la cámara gira.</b> El contador de la esquina (desplazamiento de la cámara respecto al cuadro anterior, en píxeles) marca X 11,12 e Y 3,26. Las velocidades van de 11 a 29 km/h; el jugador 1, que camina, marca 27.</figcaption>
+</figure>
+<figure>
+<img src="assets/camara_8s.jpg" width="1280" height="720" loading="lazy" alt="Cuadro de la demo a los 8 segundos, con la cámara quieta: el contador de movimiento marca 0,00 y las velocidades de los jugadores están entre 4 y 14 km/h; el jugador 1 marca 14 km/h. Aparecen IDs de tres cifras como 106, 117 y 145.">
+<figcaption><b>0:08 · cámara quieta.</b> El contador marca 0,00 y las velocidades quedan entre 4 y 14 km/h.</figcaption>
+</figure>
+</div>
+<div class="lims">
+<div class="card dec"><h3>Decisión: la posesión quedó fuera</h3><p class="soft">Se construyó con la regla del tutorial (el balón es del jugador más cercano, a menos de 70 px), pero no se reporta. Con el umbral normal, el recall del balón es 0,20; con la pasada dedicada, 4 de cada 10 balones dibujados caen en un sitio equivocado.</p></div>
+<div class="card"><h3>Velocidad inflada en los giros</h3><p class="soft">La corrección resta solo el desplazamiento de la cámara del cuadro actual, no el acumulado, y la velocidad compara posiciones separadas 15 cuadros. Cuando la cámara gira, su movimiento durante esos 15 cuadros se cuela como si fuera del jugador: a los 4,4 s, uno que camina marca 27 km/h, y las velocidades van de 11 a 29 km/h; a los 8 s, con la cámara quieta, de 4 a 14.</p></div>
+<div class="card"><h3>Métricas oficiales optimistas</h3><p class="soft">La partición oficial es por imagen: validación y prueba comparten clips con el entrenamiento. Medido sin fuga, en cuatro partidos no vistos, árbitros y porteros bajan (0,92 → 0,64 y 0,95 → 0,71); personas y balón casi no cambian. Esa prueba tiene una sola semilla y 15 imágenes, y las oficiales son pequeñas (38 y 13 imágenes, con 35 y 11 balones): cualquier cifra del balón es poco precisa.</p></div>
+<div class="card"><h3>Metros aproximados</h3><p class="soft">La homografía es fija: 4 puntos de un parche de la cancha, tomados del tutorial. Solo vale para ese encuadre, y fuera del parche no hay metros ni velocidad. Son estimaciones ópticas, no telemetría GPS.</p></div>
+<div class="card"><h3>No es tiempo real</h3><p class="soft">Los 28,5 s que reporta el repositorio para un clip de 30 s leyeron detecciones ya guardadas: no incluyen la detección. Solo la detección (las dos pasadas) tarda 136 ms por cuadro en el CPU de un portátil (AMD Ryzen 5 4600H), unos 100 s para los 750 cuadros. El sistema completo, con la detección y el balón apagado, tardó 228 s en ese CPU para el clip de 30 s (unos 22 s fueron instalar una dependencia la primera vez). En el Mac del grupo, la pasada normal se estima en unos 12 ms por cuadro.</p></div>
+<div class="card"><h3>Sin identidad ni métricas de seguimiento</h3><p class="soft">Los IDs no son nombres ni dorsales: no hay lectura de dorsal. Y no se pudo calcular HOTA ni IDF1, porque los clips no tienen etiquetas de seguimiento.</p></div>
+</div>
+</div></section>
+
+<section class="band limeband" id="conclusion"><div class="wrap">
+<h2>Las personas, sí. El balón, todavía no.</h2>
+<div class="grid3">
+<div><h3>Funciona</h3><p>Detectar personas, también en partidos que el modelo no vio: AP50 de 0,96 frente a 0,75 de COCO sin ajustar. Seguimiento y equipos en un clip continuo.</p></div>
+<div><h3>El límite</h3><p>El balón (AP50 de 0,27 en partidos no vistos; recall de 0,20 en la validación oficial), árbitros y porteros en partidos nuevos (0,64 y 0,71), y la velocidad cuando gira la cámara.</p></div>
+<div><h3>Lo que sigue</h3><p>Más datos del balón y entrenar a 1280 px, más partidos para árbitros y porteros, varias semillas, y acumular la corrección de cámara (o probar BoT-SORT).</p></div>
+</div>
+<p style="margin-top:26px;max-width:90ch">Cómo se mediría: con la misma prueba por partido de esta página, comparando el AP50 y el recall del balón, el árbitro y el portero con los de ahora; y, para la cámara, la velocidad de un jugador que camina durante un giro, que debería quedar en velocidad de paso y no en 27 km/h.</p>
+</div></section>
+
+<section class="band green" id="creditos"><div class="wrap">
+<p class="eyebrow">Créditos y licencias</p>
+<h2>De dónde sale cada pieza</h2>
+<div class="credit">
+<div>
+<h3>Punto de partida: el tutorial de Abdullah Tarek</h3>
+<p class="soft" style="margin-top:8px"><a href="https://github.com/abdullahtarek/football_analysis">github.com/abdullahtarek/football_analysis</a> (2024). De ahí vienen:</p>
+<ul>
+<li>la arquitectura: detector, tracker, K-Means, cámara y homografía;</li>
+<li>el clip 08fd33_4 de la Bundesliga que usa la demo;</li>
+<li>la homografía de 4 puntos de un parche de la cancha;</li>
+<li>la máscara de las dos franjas para el flujo óptico;</li>
+<li>la regla de 70 px de la posesión.</li>
+</ul>
+<h3 style="margin-top:26px">Lo que hizo el grupo</h3>
+<ul>
+<li>Ajustar YOLO11n y evaluarlo en validación y prueba.</li>
+<li>Una pasada aparte para el balón, a 1280 px.</li>
+<li>La línea base de COCO, la matriz de confusión y el análisis de errores.</li>
+<li>Medir la fuga reentrenando con cuatro partidos apartados.</li>
+<li>Decidir con esos números: la posesión quedó fuera.</li>
+<li>Probar el sistema en otros clips.</li>
+</ul>
+</div>
+<div>
+<div class="scroll">
+<table class="lic">
+<caption>Licencias</caption>
+<thead><tr><th scope="col">Pieza</th><th scope="col">Licencia y uso</th></tr></thead>
+<tbody>
+<tr><td>Ultralytics YOLO11</td><td>AGPL-3.0. El detector parte de <code>yolo11n.pt</code> y el código usa la biblioteca de Ultralytics, así que el proyecto queda sujeto a esa licencia. <a href="https://github.com/ultralytics/ultralytics">github.com/ultralytics/ultralytics</a></td></tr>
+<tr><td>Dataset</td><td>football-players-detection v1, Roboflow Universe, CC BY 4.0 (requiere atribución). <a href="https://universe.roboflow.com/roboflow-jvuqo/football-players-detection-3zvbc">Ver el dataset</a></td></tr>
+<tr><td>Video de la demo</td><td>Clip 08fd33_4 de la DFL – Bundesliga Data Shootout (Kaggle, 2022). Uso académico, con la fuente citada. <a href="https://www.kaggle.com/competitions/dfl-bundesliga-data-shootout">Ver la competencia</a></td></tr></tbody>
+</table>
+</div>
+<h3 style="margin-top:26px">Artículos base y otras referencias</h3>
+<ul class="refs">
+<li>J. Redmon et al., «You Only Look Once: Unified, real-time object detection», CVPR 2016 (artículo base del detector). <a href="https://arxiv.org/abs/1506.02640">arXiv</a></li>
+<li>Y. Zhang et al., «ByteTrack: Multi-object tracking by associating every detection box», ECCV 2022 (artículo base del seguimiento). <a href="https://arxiv.org/abs/2110.06864">arXiv</a></li>
+<li>T.-Y. Lin et al., «Microsoft COCO: Common objects in context», ECCV 2014. <a href="https://arxiv.org/abs/1405.0312">arXiv</a></li>
+<li>B. D. Lucas y T. Kanade, «An iterative image registration technique with an application to stereo vision», IJCAI 1981.</li>
+</ul>
+</div>
+</div>
+<h3 style="margin-top:40px">Equipo · Grupo 9</h3>
+<div class="team"><div>Quinnie Villarreal</div><div>Oscar González</div><div>Yohan Camilo Sánchez Meza</div><div>Elisa Betancourt Uribe</div><div>Luis Fernando Becerra Monsalve</div></div>
+</div></section>
+
+<section class="band" id="recursos"><div class="wrap">
+<p class="eyebrow">Recursos</p>
+<h2>Código y tutorial de partida</h2>
+<div class="res">
+<a href="https://github.com/quinnie9/football-cv-pipeline"><b>Repositorio</b><span class="u">github.com/quinnie9/football-cv-pipeline</span><span class="d">Código, configuración, bitácoras de cada experimento y guía de ejecución.</span></a><a href="https://github.com/abdullahtarek/football_analysis"><b>Tutorial de partida</b><span class="u">github.com/abdullahtarek/football_analysis</span><span class="d">A. Tarek, 2024: arquitectura, clip de la demo, homografía y máscara de la cámara.</span></a>
+</div>
+</div></section>
+</main>
+
+<footer><div class="wrap">Proyecto académico · Deep Learning 2026-2 · Universidad Nacional de Colombia · Grupo 9. Cifras verificadas el 11 de diciembre de 2026 con el modelo publicado (models-v1). Las velocidades y distancias son estimaciones ópticas, no telemetría. Imágenes de partidos: DFL – Bundesliga Data Shootout y dataset football-players-detection (CC BY 4.0).</div></footer>
+
+<script>
+document.querySelectorAll('.seek').forEach(function(b){
+  b.addEventListener('click',function(){
+    var v=document.getElementById('demo-video');
+    var t=parseFloat(b.dataset.t);
+    var go=function(){v.currentTime=t;v.pause();};
+    if(v.readyState>=1){go();}else{v.addEventListener('loadedmetadata',go,{once:true});v.load();}
+    v.scrollIntoView({block:'center',behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'});
+  });
+});
+</script>
+</body>
+</html>
