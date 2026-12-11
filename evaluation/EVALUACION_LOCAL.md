@@ -82,6 +82,9 @@ modelo se entrenó a 640 px.
 
 ![Matriz de confusión en validación](figuras/matriz_confusion_val.png)
 
+Versión en español, la de la presentación: `figuras/matriz_confusion_es_val.png`, dibujada con
+`scripts/07_matriz_confusion_es.py` a partir de `resultados/02b_matriz_confusion_conf020.json` (mismos conteos).
+
 Lectura de la validación:
 
 - **Balón:** detecta 8 de 35 y se le escapan 26. Es el problema principal, y no es de confusión con otras
@@ -296,6 +299,8 @@ python -I 03_balon_como_en_el_pipeline.py; python -I 04_linea_base_coco.py; pyth
 # Sección 9 (unas 2 h en CPU): preparar, entrenar (o reanudar si se corta), evaluar y figura
 python 06_particion_por_partido.py preparar; python 06_particion_por_partido.py entrenar
 python 06_particion_por_partido.py evaluar; python 06b_figura_particion.py
+# Matriz de confusión en español (con «diapositiva» al final sale la versión de la presentación, sin pie)
+python -I 07_matriz_confusion_es.py ../resultados/02b_matriz_confusion_conf020.json ../figuras/matriz_confusion_es_val.png
 ```
 
 Los resultados numéricos quedan en `resultados/*.json` y las figuras en `figuras/`.

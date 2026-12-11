@@ -3,6 +3,7 @@
 Sitio estático del proyecto final de Deep Learning del Grupo 9: pipeline de video de fútbol con YOLO11n
 ajustado, ByteTrack, K-Means, flujo óptico, homografía y velocidad. Reemplaza en contenido a la página de
 Quinnie (https://football-cv-pipeline.vercel.app/), que tiene errores que solo Quinnie puede corregir en su sitio.
+Está publicada en https://claude.ai/artifact/CGiS3msudJJD7SBzvKVAzQ.
 
 - `index.html`: la página completa, con el CSS y un script mínimo (botones «Ver en 0:04», que salta a 4,4 s,
   y «Ver en 0:08»).
@@ -25,7 +26,7 @@ Para verla basta con abrir `index.html` en el navegador.
 | No dice que la partición es por imagen | Lo dice y lo mide: reentrenado sin fuga, con cuatro partidos apartados (evaluación local, §9), las personas se mantienen (0,96 frente a 0,75 de COCO) y el balón sigue en 0,27, pero árbitros y porteros bajan de 0,92 a 0,64 y de 0,95 a 0,71 |
 | No da crédito al tutorial de Abdullah Tarek | Sección de créditos: arquitectura, clip 08fd33_4, homografía, máscara de cámara y regla de 70 px |
 | No menciona la licencia de Ultralytics | AGPL-3.0, junto con las del dataset (CC BY 4.0) y del video (DFL) |
-| Detector en el navegador con umbral 0,25 (el sistema usa 0,2) y «12 MB / 9 MB» | Se quitó; la página original queda enlazada como «Versión de Quinnie» |
+| Detector en el navegador con umbral 0,25 (el sistema usa 0,2) y «12 MB / 9 MB» | Se quitó. Los recursos son solo el repositorio y el tutorial de partida |
 
 También se quitaron cifras que no están en la evaluación verificada (58 frente a ≈1 071 IDs, 10 144 posiciones,
 317/750 cuadros, 12 % de cuadros con balón, parche de 23,32 × 68 m). Se añadieron la línea base de COCO, los
@@ -39,6 +40,4 @@ Es HTML estático: no necesita compilación.
 1. En el repositorio que alimenta el proyecto de Vercel, reemplazar el contenido de la página por esta carpeta
    (`index.html` y `assets/`), y borrar los videos del Mundial (`video/wc_*.mp4`) y la imagen `img/frame_a.jpg`.
    O bien crear un proyecto nuevo en Vercel (u otro alojamiento estático, como GitHub Pages) con esta carpeta.
-2. Si la página reemplaza a la de Vercel, quitar la tarjeta «Versión de Quinnie» de la sección Recursos,
-   porque se enlazaría a sí misma.
-3. Revisar que el release demo-v2 no siga ofreciendo los dos videos del Mundial 2022.
+2. Revisar que el release demo-v2 no siga ofreciendo los dos videos del Mundial 2022.

@@ -13,10 +13,8 @@
 
 | Documento | Formato | Contenido |
 |-----------|---------|-----------|
-| [overleaf/informe_ieee/main.tex](overleaf/informe_ieee/main.tex) | IEEE | Informe: metodología, resultados (con la evaluación sin fuga), limitaciones |
-| [overleaf/guia_laboratorio/guia_laboratorio.tex](overleaf/guia_laboratorio/guia_laboratorio.tex) | Artículo | Guía de laboratorio (herramientas, datos, protocolo) |
-| [overleaf/estado_del_arte/estado_del_arte_documento.tex](overleaf/estado_del_arte/estado_del_arte_documento.tex) | Artículo | Estado del arte |
-| [overleaf/README.md](overleaf/README.md) | — | Cómo compilar en Overleaf (pdfLaTeX + Biber, APA 7) |
+| [Trabajo_final_G9.pdf](Trabajo_final_G9.pdf) | PDF (LaTeX, APA 7) | Documento final: estado del arte, metodología, resultados (con la evaluación sin fuga), limitaciones, relación con el curso y guía de ejecución (apéndice) |
+| [Presentacion_Grupo_9.pdf](Presentacion_Grupo_9.pdf) | PDF | Diapositivas de la exposición (15; la 14 y la 15 son anexos para preguntas) |
 | [../evaluation/EVALUACION_LOCAL.md](../evaluation/EVALUACION_LOCAL.md) | Markdown | Evaluación reproducible del detector |
 | [INFORME_GRUPO.md](INFORME_GRUPO.md) | Markdown | Informe interno de grupo (versión anterior) |
 | [PRESENTACION_TECNICA.md](PRESENTACION_TECNICA.md) | Markdown | Guion técnico (versión anterior) |

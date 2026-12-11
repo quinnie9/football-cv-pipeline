@@ -51,7 +51,7 @@ web/                            # página del proyecto (HTML estático)
 scripts/                        # train helpers + run_* + showcase
 configs/                        # data.yaml, H, mapas ID→jugador
 data/lineups/                   # alineaciones WC2022 (JSON)
-docs/                           # informes, experimentos, LaTeX (docs/overleaf/)
+docs/                           # documento final y diapositivas (PDF), experimentos
 demo/                           # README de videos (MP4 en Release)
 training/                       # notas de entrenamiento
 models/                         # pesos locales (gitignored)
@@ -111,7 +111,8 @@ python scripts/run_showcase.py --video <clip DFL de 30 s> --model models/best_yo
 | Documento | Para qué |
 |-----------|----------|
 | [`docs/README.md`](docs/README.md) | Índice de toda la documentación |
-| [`docs/overleaf/`](docs/overleaf/README.md) | Informe IEEE, guía de laboratorio y estado del arte (LaTeX, APA 7) |
+| [`docs/Trabajo_final_G9.pdf`](docs/Trabajo_final_G9.pdf) | Documento final (estado del arte, metodología, resultados, guía de ejecución; APA 7) |
+| [`docs/Presentacion_Grupo_9.pdf`](docs/Presentacion_Grupo_9.pdf) | Diapositivas de la exposición |
 | [`evaluation/`](evaluation/EVALUACION_LOCAL.md) | Evaluación reproducible del detector, con la partición sin fuga |
 | [`web/`](web/README.md) | Página del proyecto, versión corregida |
 | [`docs/experiments/`](docs/experiments/) | Bitácoras por etapa (métricas, decisiones) |
