@@ -3,7 +3,7 @@
 Sitio estático del proyecto final de Deep Learning del Grupo 9: pipeline de video de fútbol con YOLO11n
 ajustado, ByteTrack, K-Means, flujo óptico, homografía y velocidad. Reemplaza en contenido a la página de
 Quinnie (https://football-cv-pipeline.vercel.app/), que tiene errores que solo Quinnie puede corregir en su sitio.
-Está publicada en https://claude.ai/artifact/CGiS3msudJJD7SBzvKVAzQ.
+Está publicada en https://ebetancourtu.github.io/futbol-grupo9/ (GitHub Pages, repositorio ebetancourtu/futbol-grupo9, con los videos).
 
 - `index.html`: la página completa, con el CSS y un script mínimo (botones «Ver en 0:04», que salta a 4,4 s,
   y «Ver en 0:08»).
